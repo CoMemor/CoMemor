@@ -125,6 +125,10 @@ describe('record_verification_outcome — integration', () => {
     expect(match.verificationSummary).not.toBeNull();
     expect(match.verificationSummary!.successCount).toBe(1);
     expect(match.verificationSummary!.wilsonLowerBound).not.toBeNull();
+    // Top-level verificationStatus, wilsonLowerBound, and trust score must reflect the event store
+    expect(match.verificationStatus).toBe('passed');
+    expect(match.wilsonLowerBound).toBe(match.verificationSummary!.wilsonLowerBound);
+    expect(match.sanitizationEnvelope).toContain(`trust_score="${String(match.score)}"`);
   });
 
   it('verify_fix does NOT set verification status to passed (stays policy-only)', async () => {
@@ -245,5 +249,58 @@ describe('record_verification_outcome — integration', () => {
   it('verification-events.jsonl is created in memoryDir', () => {
     const eventsPath = path.join(memoryDir, 'verification-events.jsonl');
     expect(fs.existsSync(eventsPath)).toBe(true);
+  });
+
+  it('find_fix ranks fuzzy candidates by event-store Wilson score and surfaces verificationStatus', async () => {
+    const failedRec = await service.recordFailure({
+      command: 'npm test',
+      exitCode: 1,
+      output: 'ReferenceError: widgetConfigAlpha is not defined at app.ts:10',
+      fixCommands: ['npm run build'],
+      explanation: 'Rebuild stale dist',
+      risk: 'low',
+    });
+
+    const passedRec = await service.recordFailure({
+      command: 'npm test',
+      exitCode: 1,
+      output: 'ReferenceError: widgetConfigBeta is not defined at app.ts:10',
+      fixCommands: ['npm run generate'],
+      explanation: 'Regenerate config',
+      risk: 'low',
+    });
+
+    await service.recordVerificationOutcome({
+      recordId: failedRec.id,
+      attemptId: 'fuzzy-fail-1',
+      outcome: 'failed',
+      method: 'host_reported',
+    });
+
+    await service.recordVerificationOutcome({
+      recordId: passedRec.id,
+      attemptId: 'fuzzy-pass-1',
+      outcome: 'passed',
+      method: 'human_confirmed',
+    });
+
+    const findResult = await service.findFix({
+      command: 'npm test',
+      output: 'ReferenceError: widgetConfigGamma is not defined at app.ts:10',
+      threshold: 0.3,
+      limit: 5,
+    });
+
+    expect(findResult.matches.length).toBe(2);
+    const [first, second] = findResult.matches;
+    expect(first!.id).toBe(passedRec.id);
+    expect(first!.verificationStatus).toBe('passed');
+    expect(first!.wilsonLowerBound).toBe(first!.verificationSummary!.wilsonLowerBound);
+    expect(first!.wilsonLowerBound!).toBeGreaterThan(0);
+
+    expect(second!.id).toBe(failedRec.id);
+    expect(second!.verificationStatus).toBe('failed');
+    expect(second!.wilsonLowerBound).toBe(0);
+    expect(first!.score).toBeGreaterThan(second!.score);
   });
 });
