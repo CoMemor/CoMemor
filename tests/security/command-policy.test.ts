@@ -257,6 +257,26 @@ describe('CommandPolicyEngine — approval gate', () => {
     expect(engine.hasResolvedApproval('npm test', 'appr_denied')).toBe(false);
     expect(engine.hasResolvedApproval('npm test')).toBe(false);
   });
+
+  it('recognizes approve records written in Dashboard Bridge format', () => {
+    const memoryDir = path.join(tmpDir, '.agent-memory');
+    fs.mkdirSync(memoryDir, { recursive: true });
+    const approval = {
+      approvalId: 'appr_bridge_approved',
+      command: 'npm test',
+      decision: 'approve',
+      operatorNotes: 'Approved via Dashboard UI',
+      resolvedAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(
+      path.join(memoryDir, 'approvals-resolved.jsonl'),
+      JSON.stringify(approval) + '\n',
+      'utf8',
+    );
+
+    expect(engine.hasResolvedApproval('npm test', 'appr_bridge_approved')).toBe(true);
+    expect(engine.hasResolvedApproval('npm test')).toBe(true);
+  });
 });
 
 describe('CommandPolicyEngine — secret redaction in outputs', () => {
