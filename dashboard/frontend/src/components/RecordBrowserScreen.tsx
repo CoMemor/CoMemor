@@ -59,6 +59,7 @@ export function RecordBrowserScreen({ records, isLoading, onFetchDetail }: Props
     if (familyFilter !== 'all' && r.commandFamily !== familyFilter) return false;
     if (statusFilter === 'quarantined' && !r.isQuarantined) return false;
     if (statusFilter === 'clean' && r.isQuarantined) return false;
+     if (statusFilter === 'stale' && !r.isStale) return false;
     if (statusFilter === 'verified' && !isRecordVerified(r.verificationStatus)) return false;
 
     if (searchTerm) {
@@ -75,7 +76,14 @@ export function RecordBrowserScreen({ records, isLoading, onFetchDetail }: Props
 
   const verifiedTotal = records.filter((r) => isRecordVerified(r.verificationStatus)).length;
   const quarantinedTotal = records.filter((r) => r.isQuarantined).length;
+    const staleTotal = records.filter((r) => r.isStale).length;
   const hasActiveFilters = Boolean(searchTerm) || familyFilter !== 'all' || statusFilter !== 'all';
+  
+  const resetFilters = () => {
+    setSearchTerm('');
+    setFamilyFilter('all');
+    setStatusFilter('all');
+  };
 
   const handleRowClick = async (id: string) => {
     if (openingId) return;
@@ -136,6 +144,15 @@ export function RecordBrowserScreen({ records, isLoading, onFetchDetail }: Props
           <span>Quarantined</span>
           <strong>{quarantinedTotal}</strong>
         </button>
+                <button
+          type="button"
+          className={`mini-stat ${staleTotal > 0 ? 'warning' : ''}`}
+          onClick={() => setStatusFilter('stale')}
+          title="Show only stale records"
+        >
+          <span>Stale</span>
+          <strong>{staleTotal}</strong>
+        </button>
         <div className="mini-stat" aria-live="polite">
           <span>Showing</span>
           <strong>{filtered.length}</strong>
@@ -185,17 +202,14 @@ export function RecordBrowserScreen({ records, isLoading, onFetchDetail }: Props
             <option value="all">All Verification Statuses</option>
             <option value="clean">Clean (Unquarantined)</option>
             <option value="quarantined">Quarantined (Flagged)</option>
+                        <option value="stale">Stale (Needs Re-check)</option>
             <option value="verified">Verified Only (Passing)</option>
           </select>
 
           {hasActiveFilters && (
             <button
               className="btn btn-outline btn-sm"
-              onClick={() => {
-                setSearchTerm('');
-                setFamilyFilter('all');
-                setStatusFilter('all');
-              }}
+                          onClick={resetFilters}
             >
               Reset Filters
             </button>
@@ -274,6 +288,11 @@ export function RecordBrowserScreen({ records, isLoading, onFetchDetail }: Props
                           ? 'The memory database is currently empty. Run test executions or benchmarks to seed records.'
                           : 'No records match your active search terms or filter selection.'}
                       </p>
+                                            {records.length > 0 && hasActiveFilters && (
+                        <button className="btn btn-outline btn-sm" onClick={resetFilters}>
+                          Clear filters
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -345,13 +364,27 @@ export function RecordBrowserScreen({ records, isLoading, onFetchDetail }: Props
                     </td>
                     <td>
                       {r.isQuarantined ? (
-                        <span className="badge rose">QUARANTINED</span>
+                        <span
+  className="badge rose"
+  title={r.poisoningFlag?.reason ?? 'Flagged as a possible prompt injection'}
+>
+  QUARANTINED
+</span>
                       ) : isRecordVerified(r.verificationStatus) ? (
                         <span className="badge emerald">VERIFIED</span>
                       ) : r.verificationStatus === 'failed' ? (
                         <span className="badge amber">FAILED</span>
                       ) : (
                         <span className="badge gray">RECORDED</span>
+                      )}
+                                            {r.isStale && (
+                        <span
+                          className="badge amber"
+                          style={{ marginLeft: '0.35rem' }}
+                          title="Dependencies or normalizer changed since this fix was recorded"
+                        >
+                          STALE
+                        </span>
                       )}
                     </td>
                     <td

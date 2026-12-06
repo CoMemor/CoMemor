@@ -15,6 +15,7 @@ export interface MemoryStats {
 
 export interface MemoryRecordSummary {
   id: string;
+    isStale?: boolean;
   fingerprint: string;
   command: string;
   commandFamily: string;
@@ -115,6 +116,7 @@ export interface ExplainabilityData {
     };
     staleReasons: string[];
     isStale: boolean;
+      staleness?: { isStale?: boolean; staleReasons?: string[] };
     isQuarantined: boolean;
   }>;
 }

@@ -84,6 +84,11 @@ function calculateWilsonScoreLowerBound(successes: number, total: number, z = 1.
   return Number(lowerBound.toFixed(4));
 }
 
+/** Escapes SQL LIKE wildcards (% _ \) so user text is matched literally. */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 export class BridgeStorage {
   private memoryDir: string;
   private dbPath: string;
@@ -317,6 +322,7 @@ export class BridgeStorage {
     repositoryId?: string | undefined;
     commandFamily?: string | undefined;
     isQuarantined?: boolean | undefined;
+     isStale?: boolean | undefined;
     query?: string | undefined;
     limit?: number | undefined;
     offset?: number | undefined;
@@ -339,9 +345,18 @@ export class BridgeStorage {
         conditions.push('is_quarantined = ?');
         params.push(filters.isQuarantined ? 1 : 0);
       }
+           if (filters.isStale !== undefined) {
+        conditions.push(
+          filters.isStale
+            ? "json_extract(data, '$.staleness.isStale') = 1"
+            : "COALESCE(json_extract(data, '$.staleness.isStale'), 0) = 0",
+        );
+      }
       if (filters.query) {
-        conditions.push('(command LIKE ? OR data LIKE ?)');
-        params.push(`%${filters.query}%`, `%${filters.query}%`);
+        // Escape LIKE wildcards so "%" or "_" in the search box match literally.
+        const pattern = `%${escapeLike(filters.query)}%`;
+        conditions.push("(command LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')");
+        params.push(pattern, pattern);
       }
 
       const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -374,6 +389,7 @@ export class BridgeStorage {
             status: 'reviewed' | 'dismissed' | 'confirmed';
           } | null;
           provenance?: unknown;
+           staleness?: { isStale?: boolean };
         } = {};
         try {
           parsedData = JSON.parse(row.data) as typeof parsedData;
@@ -401,6 +417,7 @@ export class BridgeStorage {
           fixCommands: parsedData.fix?.commands ?? [],
           poisoningFlag: parsedData.poisoningFlag ?? null,
           provenance: parsedData.provenance ?? {},
+          isStale: parsedData.staleness?.isStale === true,
         };
       });
     }, []);

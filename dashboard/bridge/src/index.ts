@@ -11,6 +11,7 @@
 
 import './warningFilter.js';
 import Fastify from 'fastify';
+import { clampInt, isAllowedHost } from './requestGuards.js';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import path from 'node:path';
@@ -105,7 +106,14 @@ export function buildServer(customMemoryDir?: string) {
   const fastify = Fastify({
     logger: false, // Don't clutter console output
   });
-
+   
+  
+  // Reject non-loopback Host headers (blocks DNS rebinding against the local bridge).
+  fastify.addHook('onRequest', async (request, reply) => {
+    if (!isAllowedHost(request.headers.host)) {
+      return reply.code(403).send({ error: 'Forbidden host' });
+    }
+  });
   const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 
   fastify.register(cors, {
@@ -177,6 +185,7 @@ export function buildServer(customMemoryDir?: string) {
       repositoryId?: string;
       commandFamily?: string;
       isQuarantined?: string;
+      isStale?: string;
       query?: string;
       limit?: string;
       offset?: string;
@@ -186,9 +195,9 @@ export function buildServer(customMemoryDir?: string) {
       repositoryId: query.repositoryId,
       commandFamily: query.commandFamily,
       isQuarantined: query.isQuarantined !== undefined ? query.isQuarantined === 'true' : undefined,
-      query: query.query,
-      limit: query.limit ? parseInt(query.limit, 10) : 100,
-      offset: query.offset ? parseInt(query.offset, 10) : 0,
+      query: query.query?.slice(0, 200),
+           limit: clampInt(query.limit, 100, 1, 500),
+      offset: clampInt(query.offset, 0, 0, 1_000_000),
     });
   });
 

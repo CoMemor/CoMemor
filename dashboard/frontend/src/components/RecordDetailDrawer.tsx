@@ -41,6 +41,8 @@ export function RecordDetailDrawer({ record, onClose }: Props): ReactNode {
   const gitCommit = record.provenance?.commit ?? record.provenance?.gitCommit ?? null;
   const gitBranch = record.provenance?.branch ?? record.provenance?.gitBranch ?? null;
   const capturedBy = record.provenance?.author ?? record.provenance?.gitAuthor ?? null;
+  const staleReasons = record.staleness?.staleReasons ?? [];
+  const isStale = record.staleness?.isStale === true || record.isStale === true;
 
   const copyFingerprint = async () => {
     try {
@@ -79,6 +81,7 @@ export function RecordDetailDrawer({ record, onClose }: Props): ReactNode {
                 {record.id}
               </span>
               {record.isQuarantined && <span className="badge rose">QUARANTINED</span>}
+               {isStale && <span className="badge amber">STALE</span>}
               {isVerified && <span className="badge emerald">VERIFIED</span>}
               <span className="badge gray">{record.commandFamily}</span>
             </div>
@@ -122,6 +125,22 @@ export function RecordDetailDrawer({ record, onClose }: Props): ReactNode {
           )}
 
           {/* Key facts first: status, confidence, provenance in one compact grid */}
+                    {isStale && (
+            <div className="callout" style={{ borderLeftColor: 'var(--status-warning)' }}>
+              <h3>Why this record is stale</h3>
+              {staleReasons.length > 0 ? (
+                <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.82rem' }}>
+                  {staleReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p style={{ margin: 0, fontSize: '0.82rem' }}>
+                  Marked stale, but no reason was recorded.
+                </p>
+              )}
+            </div>
+          )}
           <div className="drawer-section">
             <h3>Verification & Provenance</h3>
             <div className="tile-grid">
@@ -211,13 +230,13 @@ export function RecordDetailDrawer({ record, onClose }: Props): ReactNode {
                       {record.supersedes}
                     </span>
                     <span className="badge gray" style={{ fontSize: '0.65rem' }}>
-                      STALE LOCKFILE
+                      SUSPENDED
                     </span>
                   </div>
                   <div className="timeline-arrow">
                     <span>replaces ──▶</span>
                     <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                      lockfile drift
+                      newer revision
                     </span>
                   </div>
                   <div
