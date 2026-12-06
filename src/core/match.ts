@@ -47,7 +47,7 @@ export function calculateTokenJaccard(a: string, b: string): number {
   const tokensA = new Set(a.split(/\s+/).filter((t) => t.length > 1));
   const tokensB = new Set(b.split(/\s+/).filter((t) => t.length > 1));
 
-  if (tokensA.size === 0 && tokensB.size === 0) return 1.0;
+  if (tokensA.size === 0 && tokensB.size === 0) return a === b ? 1.0 : 0.0;
   if (tokensA.size === 0 || tokensB.size === 0) return 0.0;
 
   let intersectionCount = 0;
@@ -112,6 +112,7 @@ export function calculateSimilarity(a: string, b: string): number {
  */
 export function computeRecordAge(createdAt: string, now: Date = new Date()): string {
   const created = new Date(createdAt).getTime();
+  if (Number.isNaN(created)) return 'unknown';
   const diffMs = Math.max(0, now.getTime() - created);
   const diffSec = Math.floor(diffMs / 1000);
   const diffMin = Math.floor(diffSec / 60);
@@ -149,7 +150,9 @@ export function assessStaleness(
   // 3. TTL expiry (90 days)
   const created = new Date(record.createdAt).getTime();
   const maxAgeMs = 90 * 24 * 60 * 60 * 1000;
-  if (now.getTime() - created > maxAgeMs) {
+  if (Number.isNaN(created)) {
+    staleReasons.push('Record has invalid createdAt timestamp');
+  } else if (now.getTime() - created > maxAgeMs) {
     staleReasons.push('Record exceeds 90-day TTL freshness threshold');
   }
 

@@ -283,4 +283,53 @@ describe('Phase 3 — Retrieval quality benchmark (Recall@K, Precision@K, MRR)',
       }
     }
   });
+
+  it('populates diagnosticSignals on exact matches and breaks fuzzy score ties deterministically', async () => {
+    const exactRec = await svc.recordFailure({
+      command: 'tsc --noEmit',
+      exitCode: 2,
+      output: 'src/app.ts(10,5): error TS2345: Argument of type string is not assignable',
+      fixCommands: ['npm run typecheck'],
+      explanation: 'Fix parameter type in src/app.ts',
+      risk: 'low',
+    });
+
+    const exactRes = await svc.findFix({
+      command: 'tsc --noEmit',
+      output: 'src/app.ts(10,5): error TS2345: Argument of type string is not assignable',
+    });
+    expect(exactRes.matches[0]?.id).toBe(exactRec.id);
+    expect(exactRes.matches[0]?.explanation?.candidateSource).toBe('exact_fingerprint');
+    expect(exactRes.matches[0]?.explanation?.diagnosticSignals.errorCodes).toContain('TS2345');
+
+    // Tied fuzzy candidates: identical similarity, provenance, and verification; deterministic id tie-break
+    const tiedA = await svc.recordFailure({
+      command: 'npm test',
+      exitCode: 1,
+      output: 'TypeError: tiedCandidateMxyz failed in worker.ts:99',
+      fixCommands: ['npm run build'],
+      explanation: 'Rebuild worker A',
+      risk: 'low',
+    });
+    const tiedB = await svc.recordFailure({
+      command: 'npm test',
+      exitCode: 1,
+      output: 'TypeError: tiedCandidatePqrs failed in worker.ts:99',
+      fixCommands: ['npm run build'],
+      explanation: 'Rebuild worker B',
+      risk: 'low',
+    });
+
+    const tiedRes = await svc.findFix({
+      command: 'npm test',
+      output: 'TypeError: tiedCandidateWuvw failed in worker.ts:99',
+      threshold: 0.3,
+      limit: 5,
+    });
+    const ids = tiedRes.matches.map((m) => m.id);
+    expect(ids).toContain(tiedA.id);
+    expect(ids).toContain(tiedB.id);
+    const expectedOrder = [tiedA.id, tiedB.id].sort((a, b) => a.localeCompare(b));
+    expect(ids.filter((id) => id === tiedA.id || id === tiedB.id)).toEqual(expectedOrder);
+  });
 });

@@ -128,7 +128,9 @@ export function checkRecordStaleness(
   // 4. TTL expiration (90 days)
   const created = new Date(record.createdAt).getTime();
   const maxAgeMs = 90 * 24 * 60 * 60 * 1000;
-  if (now.getTime() - created > maxAgeMs) {
+  if (Number.isNaN(created)) {
+    staleReasons.push('Record has invalid createdAt timestamp');
+  } else if (now.getTime() - created > maxAgeMs) {
     staleReasons.push('Record exceeds 90-day TTL freshness threshold');
   }
 
