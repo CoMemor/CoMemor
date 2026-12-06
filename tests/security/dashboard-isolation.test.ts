@@ -186,6 +186,40 @@ describe('Dashboard Process Isolation & Security Invariants', () => {
     storage.close();
   });
 
+  it('normalizes legacy string risk entries in approvals-pending.jsonl', () => {
+    const pendingPath = path.join(memoryDir, 'approvals-pending.jsonl');
+    const legacyEntry = {
+      approvalId: 'appr_legacy_high',
+      createdAt: new Date().toISOString(),
+      requestedCommand: 'npx eslint .',
+      recordId: null,
+      risk: 'high',
+      reason: 'Legacy string risk entry',
+      status: 'pending',
+    };
+    const structuredEntry = {
+      approvalId: 'appr_structured_med',
+      createdAt: new Date().toISOString(),
+      requestedCommand: 'npm run build',
+      recordId: null,
+      risk: { level: 'medium', reasons: ['Executes project script'] },
+      reason: 'Structured risk entry',
+      status: 'pending',
+    };
+    fs.writeFileSync(
+      pendingPath,
+      [JSON.stringify(legacyEntry), JSON.stringify(structuredEntry)].join('\n') + '\n',
+      'utf8',
+    );
+
+    const storage = new BridgeStorage(memoryDir);
+    const pending = storage.getPendingApprovals();
+    expect(pending.length).toBe(2);
+    expect(pending[0]?.risk).toEqual({ level: 'high', reasons: [] });
+    expect(pending[1]?.risk).toEqual({ level: 'medium', reasons: ['Executes project script'] });
+    storage.close();
+  });
+
   // ─── 5. Verification Events & Provenance Read-Only Aggregation ────────────
   it('merges verification-events.jsonl summaries into stats, list, and detail without mutating storage', () => {
     const recordData = {

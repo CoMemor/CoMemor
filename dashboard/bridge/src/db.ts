@@ -479,9 +479,21 @@ export class BridgeStorage {
     for (const line of pendingContent.split('\n')) {
       if (!line.trim()) continue;
       try {
-        const item = JSON.parse(line) as PendingApproval;
-        if (item.approvalId && !resolvedIds.has(item.approvalId)) {
-          results.push(item);
+        const raw = JSON.parse(line) as Omit<PendingApproval, 'risk'> & {
+          risk?: string | { level?: string; reasons?: string[] };
+        };
+        if (raw.approvalId && !resolvedIds.has(raw.approvalId)) {
+          const normalizedRisk =
+            typeof raw.risk === 'string'
+              ? { level: raw.risk, reasons: [] }
+              : {
+                  level: raw.risk?.level ?? 'unknown',
+                  reasons: Array.isArray(raw.risk?.reasons) ? raw.risk.reasons : [],
+                };
+          results.push({
+            ...raw,
+            risk: normalizedRisk,
+          });
         }
       } catch {}
     }

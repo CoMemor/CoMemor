@@ -114,8 +114,8 @@ export function createPalette(useColor: boolean): Palette {
   }
   const wrap =
     (code: string) =>
-    (s: string): string =>
-      `\x1b[${code}m${s}\x1b[0m`;
+      (s: string): string =>
+        `\x1b[${code}m${s}\x1b[0m`;
 
   return {
     bold: wrap('1;97'),
@@ -193,12 +193,12 @@ function selectLogoLines(caps: TerminalCapabilities): string[] {
   const needsNarrowFit = caps.columns !== undefined && caps.columns < LOGO_FULL_WIDTH + 2;
   const baseLines = needsNarrowFit
     ? LOGO_ART.filter((_, rowIdx) => rowIdx % 2 === 0).map((row) =>
-        row
-          .split('')
-          .filter((_, colIdx) => colIdx % 2 === 0)
-          .join('')
-          .trimEnd(),
-      )
+      row
+        .split('')
+        .filter((_, colIdx) => colIdx % 2 === 0)
+        .join('')
+        .trimEnd(),
+    )
     : [...LOGO_ART];
 
   return caps.supportsUnicode ? baseLines : baseLines.map((line) => line.replace(/█/g, '#'));
