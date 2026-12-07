@@ -12,7 +12,7 @@ describe('clampInt', () => {
     expect(clampInt('-5', 100, 1, 500)).toBe(1);
     expect(clampInt('25', 100, 1, 500)).toBe(25);
   });
-    it('rejects partially numeric strings', () => {
+  it('rejects partially numeric strings', () => {
     expect(clampInt('25abc', 100, 1, 500)).toBe(100);
     expect(clampInt('1e3', 100, 1, 500)).toBe(100);
     expect(clampInt('2.5', 100, 1, 500)).toBe(100);

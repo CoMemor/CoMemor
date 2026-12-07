@@ -10,6 +10,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createStalenessContext, evaluateStaleness } from './staleness.js';
 
 export interface RecordSummary {
   id: string;
@@ -84,6 +85,9 @@ function calculateWilsonScoreLowerBound(successes: number, total: number, z = 1.
   return Number(lowerBound.toFixed(4));
 }
 
+/** Upper bound on rows scanned when filtering by live staleness. */
+const STALE_SCAN_CAP = 5000;
+
 /** Escapes SQL LIKE wildcards (% _ \) so user text is matched literally. */
 export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -114,10 +118,13 @@ function normalizePendingRisk(rawRisk: unknown): { level: string; reasons: strin
 export class BridgeStorage {
   private memoryDir: string;
   private dbPath: string;
+  private workspaceRoot: string;
 
   constructor(memoryDir: string) {
     this.memoryDir = memoryDir;
     this.dbPath = path.join(memoryDir, 'index.db');
+    // Same default the MemoryService uses: the folder that contains .agent-memory.
+    this.workspaceRoot = path.dirname(memoryDir);
   }
 
   /**
@@ -280,6 +287,8 @@ export class BridgeStorage {
         let recordsWithWilson = 0;
         const now = Date.now();
         const ageDist = { under1h: 0, under24h: 0, under7d: 0, over7d: 0 };
+        // Hash the lockfiles once for the whole pass, not once per record.
+        const stalenessCtx = createStalenessContext(this.workspaceRoot);
 
         for (const r of allRecordsRows) {
           const ageMs = now - new Date(r.created_at).getTime();
@@ -298,7 +307,8 @@ export class BridgeStorage {
                 parsed.verification?.status === 'passed';
             if (isVerified) verifiedCount++;
 
-            if (parsed.staleness?.isStale === true) staleCount++;
+            // Same live evaluation the core engine uses (not a stored flag).
+            if (evaluateStaleness(r.data, stalenessCtx, summary).isStale) staleCount++;
 
             const wilson =
               summary?.wilsonLowerBound ?? parsed.verification?.wilsonLowerBound ?? null;
@@ -344,7 +354,7 @@ export class BridgeStorage {
     repositoryId?: string | undefined;
     commandFamily?: string | undefined;
     isQuarantined?: boolean | undefined;
-     isStale?: boolean | undefined;
+    isStale?: boolean | undefined;
     query?: string | undefined;
     limit?: number | undefined;
     offset?: number | undefined;
@@ -367,13 +377,6 @@ export class BridgeStorage {
         conditions.push('is_quarantined = ?');
         params.push(filters.isQuarantined ? 1 : 0);
       }
-           if (filters.isStale !== undefined) {
-        conditions.push(
-          filters.isStale
-            ? "json_extract(data, '$.staleness.isStale') = 1"
-            : "COALESCE(json_extract(data, '$.staleness.isStale'), 0) = 0",
-        );
-      }
       if (filters.query) {
         // Escape LIKE wildcards so "%" or "_" in the search box match literally.
         const pattern = `%${escapeLike(filters.query)}%`;
@@ -384,9 +387,13 @@ export class BridgeStorage {
       const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
       const limit = filters.limit ?? 100;
       const offset = filters.offset ?? 0;
+      // Staleness is evaluated live (not in SQL). When filtering on it, load the matching rows
+      // (capped) first and apply limit/offset afterwards.
+      const filterByStale = filters.isStale !== undefined;
+      const pageClause = filterByStale ? `LIMIT ${String(STALE_SCAN_CAP)}` : 'LIMIT ? OFFSET ?';
 
-      const sql = `SELECT id, fingerprint, command, command_family, exit_code, repository_id, created_at, normalizer_version, is_quarantined, data FROM records ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`;
-      params.push(limit, offset);
+      const sql = `SELECT id, fingerprint, command, command_family, exit_code, repository_id, created_at, normalizer_version, is_quarantined, data FROM records ${where} ORDER BY created_at DESC ${pageClause}`;
+      if (!filterByStale) params.push(limit, offset);
 
       const rows = db.prepare(sql).all(...params) as Array<{
         id: string;
@@ -401,7 +408,8 @@ export class BridgeStorage {
         data: string;
       }>;
 
-      return rows.map((row) => {
+      const stalenessCtx = createStalenessContext(this.workspaceRoot);
+      const mapped = rows.map((row) => {
         let parsedData: {
           verification?: { wilsonLowerBound?: number | null; status?: string };
           fix?: { explanation?: string; commands?: string[] };
@@ -411,13 +419,13 @@ export class BridgeStorage {
             status: 'reviewed' | 'dismissed' | 'confirmed';
           } | null;
           provenance?: unknown;
-           staleness?: { isStale?: boolean };
         } = {};
         try {
           parsedData = JSON.parse(row.data) as typeof parsedData;
         } catch {}
 
         const summary = verificationSummaries.get(`${row.repository_id}::${row.id}`);
+        const stale = evaluateStaleness(row.data, stalenessCtx, summary);
         const wilsonLowerBound =
           summary?.wilsonLowerBound ?? parsedData.verification?.wilsonLowerBound ?? null;
         const verificationStatus =
@@ -439,9 +447,13 @@ export class BridgeStorage {
           fixCommands: parsedData.fix?.commands ?? [],
           poisoningFlag: parsedData.poisoningFlag ?? null,
           provenance: parsedData.provenance ?? {},
-          isStale: parsedData.staleness?.isStale === true,
+          isStale: stale.isStale,
+          staleReasons: stale.staleReasons,
         };
       });
+
+      if (!filterByStale) return mapped;
+      return mapped.filter((r) => r.isStale === filters.isStale).slice(offset, offset + limit);
     }, []);
   }
 
@@ -470,6 +482,11 @@ export class BridgeStorage {
           | undefined;
 
         const verificationStatus = summary?.status ?? legacyVerification?.status ?? 'unknown';
+        const stale = evaluateStaleness(
+          row.data,
+          createStalenessContext(this.workspaceRoot),
+          summary,
+        );
         const wilsonLowerBound =
           summary?.wilsonLowerBound ?? legacyVerification?.wilsonLowerBound ?? null;
 
@@ -477,6 +494,10 @@ export class BridgeStorage {
           ...parsed,
           commandFamily: row.command_family,
           isQuarantined: row.is_quarantined === 1,
+          // Live staleness, same evaluation as the list and the core engine.
+          isStale: stale.isStale,
+          staleReasons: stale.staleReasons,
+          staleness: { isStale: stale.isStale, staleReasons: stale.staleReasons },
           wilsonLowerBound,
           verificationStatus,
           verification: {

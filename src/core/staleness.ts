@@ -80,6 +80,7 @@ export function checkRecordStaleness(
   currentNormalizerVersion: number,
   now: Date = new Date(),
   summary?: VerificationSummary | null,
+  currentHashes: Record<string, string> = getLockfileHashes(workspaceRoot),
 ): { isStale: boolean; staleReasons: string[] } {
   const staleReasons: string[] = [];
 
@@ -91,7 +92,7 @@ export function checkRecordStaleness(
   }
 
   // 2. Lockfile hash drift
-  const currentHashes = getLockfileHashes(workspaceRoot);
+
   for (const [lockfile, recordedHash] of Object.entries(record.environment.lockfileHashes)) {
     const currentHash = currentHashes[lockfile];
     if (!currentHash) {
