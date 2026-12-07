@@ -6,8 +6,10 @@ export function clampInt(
   max: number,
 ): number {
   if (raw === undefined) return fallback;
-  const n = Number.parseInt(raw, 10);
-  if (!Number.isFinite(n)) return fallback;
+  const trimmed = raw.trim();
+  if (!/^-?\d+$/.test(trimmed)) return fallback; // rejects "25abc", "1e3", "2.5"
+  const n = Number(trimmed);
+  if (!Number.isSafeInteger(n)) return fallback;
   return Math.min(Math.max(n, min), max);
 }
 
