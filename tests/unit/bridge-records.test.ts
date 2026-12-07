@@ -57,8 +57,7 @@ describe('BridgeStorage.getRecords staleness and search', () => {
     const rows = new BridgeStorage(memoryDir).getRecords({});
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.id === staleId)?.isStale).toBe(true);
-    expect(rows.filter((r) => r.id !== staleId).every((r) => r.isStale === false)).toBe(true);
-  });
+   expect(rows.filter((r) => r.id !== staleId).every((r) => !r.isStale)).toBe(true);
 
   it('filters stale and fresh records', () => {
     const storage = new BridgeStorage(memoryDir);
