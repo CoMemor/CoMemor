@@ -60,6 +60,12 @@ describe('inferPackageManagerFromCommand', () => {
     // This is a pure command test; priority is enforced in buildEnvironmentSnapshot
     expect(inferPackageManagerFromCommand('pnpm test')).toBe('pnpm');
   });
+
+  it('handles quoted Windows executable paths containing spaces', () => {
+    expect(inferPackageManagerFromCommand('"C:\\Program Files\\nodejs\\npm.cmd" install')).toBe(
+      'npm',
+    );
+  });
 });
 
 // ─── inferPackageManagerFromPackageJson ──────────────────────────────────────
