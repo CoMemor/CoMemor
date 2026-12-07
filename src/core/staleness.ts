@@ -92,24 +92,22 @@ export function checkRecordStaleness(
   }
 
   // 2. Lockfile hash drift
+  const normalizeHash = (value: string): string => value.replace(/^sha256:/i, '').toLowerCase();
 
+  for (const [lockfile, recordedHash] of Object.entries(record.environment.lockfileHashes)) {
+    const currentHash = currentHashes[lockfile];
 
-for (const [lockfile, recordedHash] of Object.entries(record.environment.lockfileHashes)) {
-  const currentHash = currentHashes[lockfile];
+    if (!currentHash) {
+      staleReasons.push(`Lockfile ${lockfile} no longer exists in workspace`);
+      continue;
+    }
 
-  if (!currentHash) {
-    staleReasons.push(`Lockfile ${lockfile} no longer exists in workspace`);
-    continue;
+    if (normalizeHash(currentHash) !== normalizeHash(recordedHash)) {
+      staleReasons.push(`Lockfile ${lockfile} has changed since record was created`);
+    }
   }
 
-  const normalizeHash = (value: string): string =>
-    value.replace(/^sha256:/i, '').toLowerCase();
-
-  if (normalizeHash(currentHash) !== normalizeHash(recordedHash)) {
-    staleReasons.push(`Lockfile ${lockfile} has changed since record was created`);
-  }
-}
-
+  // 3. Verification status — prefer event-store summary when available
   // 3. Verification status — prefer event-store summary when available
   if (summary !== undefined && summary !== null) {
     // Event-store-based staleness check
