@@ -1,6 +1,6 @@
 # MCP Host Configuration
 
-> **Applies to:** CoMemor `v1.1.3`  
+> **Applies to:** CoMemor `v1.1.4`  
 > **MCP Protocol Baseline:** `2024-11-05` / SDK `1.x` (`@modelcontextprotocol/sdk@1.32.2`, see [ADR-007](adr/ADR-007-mcp-spec-version.md))  
 > **Node.js Requirement:** `>= 22.5.0`
 
@@ -105,5 +105,5 @@ When running from a built local repository checkout (`npm run build:all`), point
 ## stdout / stderr Invariant
 
 The MCP server **never** writes banners, logs, or Node warnings to `stdout` — `stdout` carries JSON-RPC 2.0 framing only.
-- Interactive terminals (`stderr.isTTY`) render the compact status banner on `stderr`.
-- Non-TTY MCP hosts receive a single concise readiness line on `stderr`, with structured Pino logs written to `.agent-memory/logs.jsonl` (and streamed to `stderr` when `--verbose` is passed).
+- Interactive terminals (`stdin.isTTY && stderr.isTTY`) render the monochrome CoMemor banner and open the interactive `stderr`-bound slash-command REPL (`Tab` completion, `/help`, `/log`, `/stats`, `/records`, `/status`, `/dashboard`, `/clear`, `/version`, `/quit`).
+- Non-TTY MCP hosts bypass the REPL completely and receive a single concise readiness line on `stderr`, with structured Pino logs written to `.agent-memory/logs.jsonl` (and streamed to `stderr` when `--verbose` is passed).

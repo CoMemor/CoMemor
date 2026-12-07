@@ -85,14 +85,6 @@ function calculateWilsonScoreLowerBound(successes: number, total: number, z = 1.
   return Number(lowerBound.toFixed(4));
 }
 
-/** Upper bound on rows scanned when filtering by live staleness. */
-const STALE_SCAN_CAP = 5000;
-
-/** Escapes SQL LIKE wildcards (% _ \) so user text is matched literally. */
-export function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
 const RECOGNIZED_RISK_LEVELS = new Set(['low', 'medium', 'high']);
 
 function normalizePendingRisk(rawRisk: unknown): { level: string; reasons: string[] } {
@@ -539,9 +531,14 @@ export class BridgeStorage {
     for (const line of pendingContent.split('\n')) {
       if (!line.trim()) continue;
       try {
-        const item = JSON.parse(line) as PendingApproval;
-        if (item.approvalId && !resolvedIds.has(item.approvalId)) {
-          results.push(item);
+        const raw = JSON.parse(line) as Omit<PendingApproval, 'risk'> & {
+          risk?: string | { level?: string; reasons?: string[] };
+        };
+        if (raw.approvalId && !resolvedIds.has(raw.approvalId)) {
+          results.push({
+            ...raw,
+            risk: normalizePendingRisk(raw.risk),
+          });
         }
       } catch {}
     }
