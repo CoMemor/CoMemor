@@ -596,10 +596,10 @@ export class MemoryService {
 
       fuzzyCandidates.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
-        if (a.isStale !== b.isStale) return Number(a.isStale) - Number(b.isStale);
         if (a.isQuarantined !== b.isQuarantined) {
           return Number(a.isQuarantined) - Number(b.isQuarantined);
         }
+        if (a.isStale !== b.isStale) return Number(a.isStale) - Number(b.isStale);
         if (b.similarityScore !== a.similarityScore) {
           return b.similarityScore - a.similarityScore;
         }

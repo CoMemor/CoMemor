@@ -113,19 +113,29 @@ describe('assessStaleness', () => {
     expect(calculateTokenJaccard('x', 'x')).toBe(1.0);
   });
 
-  it('returns unknown age and flags staleness for invalid createdAt timestamps', () => {
+  it('returns unknown age and flags staleness for invalid createdAt or reference date', () => {
+    const invalidNow = new Date('not-a-valid-date');
     expect(computeRecordAge('not-a-timestamp')).toBe('unknown');
+    expect(computeRecordAge(baseRecord.createdAt, invalidNow)).toBe('unknown');
 
     const invalidRecord = { ...baseRecord, createdAt: 'not-a-timestamp' };
     const evalMatch = assessStaleness(invalidRecord, 1);
     expect(evalMatch.isStale).toBe(true);
     expect(evalMatch.staleReasons).toContain('Record has invalid createdAt timestamp');
 
+    const evalInvalidNow = assessStaleness(baseRecord, 1, invalidNow);
+    expect(evalInvalidNow.isStale).toBe(true);
+    expect(evalInvalidNow.staleReasons).toContain('Invalid reference date for TTL freshness check');
+
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'staleness-invalid-ts-'));
     try {
       const evalStale = checkRecordStaleness(invalidRecord, tmpDir, 1);
       expect(evalStale.isStale).toBe(true);
       expect(evalStale.staleReasons).toContain('Record has invalid createdAt timestamp');
+
+      const evalStaleNow = checkRecordStaleness(baseRecord, tmpDir, 1, invalidNow);
+      expect(evalStaleNow.isStale).toBe(true);
+      expect(evalStaleNow.staleReasons).toContain('Invalid reference date for TTL freshness check');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

@@ -112,8 +112,9 @@ export function calculateSimilarity(a: string, b: string): number {
  */
 export function computeRecordAge(createdAt: string, now: Date = new Date()): string {
   const created = new Date(createdAt).getTime();
-  if (Number.isNaN(created)) return 'unknown';
-  const diffMs = Math.max(0, now.getTime() - created);
+  const nowMs = now.getTime();
+  if (Number.isNaN(created) || Number.isNaN(nowMs)) return 'unknown';
+  const diffMs = Math.max(0, nowMs - created);
   const diffSec = Math.floor(diffMs / 1000);
   const diffMin = Math.floor(diffSec / 60);
   const diffHours = Math.floor(diffMin / 60);
@@ -149,10 +150,15 @@ export function assessStaleness(
 
   // 3. TTL expiry (90 days)
   const created = new Date(record.createdAt).getTime();
+  const nowMs = now.getTime();
   const maxAgeMs = 90 * 24 * 60 * 60 * 1000;
   if (Number.isNaN(created)) {
     staleReasons.push('Record has invalid createdAt timestamp');
-  } else if (now.getTime() - created > maxAgeMs) {
+  }
+  if (Number.isNaN(nowMs)) {
+    staleReasons.push('Invalid reference date for TTL freshness check');
+  }
+  if (!Number.isNaN(created) && !Number.isNaN(nowMs) && nowMs - created > maxAgeMs) {
     staleReasons.push('Record exceeds 90-day TTL freshness threshold');
   }
 
