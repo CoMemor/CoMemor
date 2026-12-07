@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+
 import type { MemoryRecord, VerificationSummary } from '../types.js';
 
 const KNOWN_LOCKFILES = [
