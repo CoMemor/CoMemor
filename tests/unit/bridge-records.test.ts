@@ -9,6 +9,7 @@ import { checkRecordStaleness, getLockfileHashes } from '../../src/core/stalenes
 import type { MemoryRecord } from '../../src/types.js';
 import { BridgeStorage, escapeLike } from '../../dashboard/bridge/src/db.js';
 
+
 interface DetailShape {
   isStale?: boolean;
   staleReasons?: string[];
