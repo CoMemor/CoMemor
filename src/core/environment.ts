@@ -85,12 +85,13 @@ export function inferPackageManagerFromCommand(command: string): PackageManager 
 
   const executable = match?.[1] ?? match?.[2] ?? match?.[3] ?? '';
 
-  const binary = path.win32
-    .basename(executable)
-    .toLowerCase()
+  const binary = executable
+    .split(/[\\/]/)
+    .pop()
+    ?.toLowerCase()
     .replace(/\.(exe|cmd|bat|sh)$/i, '');
 
-  return COMMAND_PM_MAP[binary] ?? null;
+  return COMMAND_PM_MAP[binary ?? ''] ?? null;
 }
 
 /**
