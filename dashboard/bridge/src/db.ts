@@ -12,6 +12,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createStalenessContext, evaluateStaleness } from './staleness.js';
 
+/**
+ * Escapes SQLite LIKE wildcard characters.
+ * Backslash must be escaped before % and _.
+ */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/**
+ * Maximum number of records evaluated during a stale-filter scan.
+ */
+export const STALE_SCAN_CAP = 10_000;
+
 export interface RecordSummary {
   id: string;
   fingerprint: string;

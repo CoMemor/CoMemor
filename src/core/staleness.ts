@@ -6,7 +6,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-
 import type { MemoryRecord, VerificationSummary } from '../types.js';
 
 const KNOWN_LOCKFILES = [
@@ -94,14 +93,22 @@ export function checkRecordStaleness(
 
   // 2. Lockfile hash drift
 
-  for (const [lockfile, recordedHash] of Object.entries(record.environment.lockfileHashes)) {
-    const currentHash = currentHashes[lockfile];
-    if (!currentHash) {
-      staleReasons.push(`Lockfile ${lockfile} no longer exists in workspace`);
-    } else if (currentHash !== recordedHash) {
-      staleReasons.push(`Lockfile ${lockfile} has changed since record was created`);
-    }
+
+for (const [lockfile, recordedHash] of Object.entries(record.environment.lockfileHashes)) {
+  const currentHash = currentHashes[lockfile];
+
+  if (!currentHash) {
+    staleReasons.push(`Lockfile ${lockfile} no longer exists in workspace`);
+    continue;
   }
+
+  const normalizeHash = (value: string): string =>
+    value.replace(/^sha256:/i, '').toLowerCase();
+
+  if (normalizeHash(currentHash) !== normalizeHash(recordedHash)) {
+    staleReasons.push(`Lockfile ${lockfile} has changed since record was created`);
+  }
+}
 
   // 3. Verification status — prefer event-store summary when available
   if (summary !== undefined && summary !== null) {
