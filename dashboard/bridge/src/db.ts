@@ -355,113 +355,229 @@ export class BridgeStorage {
     );
   }
 
-  getRecords(filters: {
-    repositoryId?: string | undefined;
-    commandFamily?: string | undefined;
-    isQuarantined?: boolean | undefined;
-    isStale?: boolean | undefined;
-    query?: string | undefined;
-    limit?: number | undefined;
-    offset?: number | undefined;
-  }) {
-    const verificationSummaries = this.loadVerificationSummaries();
 
-    return this.withDb((db) => {
-      const conditions: string[] = [];
-      const params: (string | number)[] = [];
+getRecords(filters: {
+  repositoryId?: string;
+  commandFamily?: string;
+  isQuarantined?: boolean;
+  isStale?: boolean;
+  query?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  const verificationSummaries = this.loadVerificationSummaries();
 
-      if (filters.repositoryId) {
-        conditions.push('repository_id = ?');
-        params.push(filters.repositoryId);
-      }
-      if (filters.commandFamily) {
-        conditions.push('command_family = ?');
-        params.push(filters.commandFamily);
-      }
-      if (filters.isQuarantined !== undefined) {
-        conditions.push('is_quarantined = ?');
-        params.push(filters.isQuarantined ? 1 : 0);
-      }
-      if (filters.query) {
-        // Escape LIKE wildcards so "%" or "_" in the search box match literally.
-        const pattern = `%${escapeLike(filters.query)}%`;
-        conditions.push("(command LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')");
-        params.push(pattern, pattern);
-      }
+  return this.withDb((db) => {
+    const conditions: string[] = [];
+    const params: (string | number)[] = [];
 
-      const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-      const limit = filters.limit ?? 100;
-      const offset = filters.offset ?? 0;
-      // Staleness is evaluated live (not in SQL). When filtering on it, load the matching rows
-      // (capped) first and apply limit/offset afterwards.
-      const filterByStale = filters.isStale !== undefined;
-      
+    if (filters.repositoryId) {
+      conditions.push('repository_id = ?');
+      params.push(filters.repositoryId);
+    }
 
-      const sql = `SELECT id, fingerprint, command, command_family, exit_code, repository_id, created_at, normalizer_version, is_quarantined, data FROM records ${where} ORDER BY created_at DESC ${pageClause}`;
-      if (!filterByStale) params.push(limit, offset);
+    if (filters.commandFamily) {
+      conditions.push('command_family = ?');
+      params.push(filters.commandFamily);
+    }
 
-      const rows = db.prepare(sql).all(...params) as Array<{
-        id: string;
-        fingerprint: string;
-        command: string;
-        command_family: string;
-        exit_code: number;
-        repository_id: string;
-        created_at: string;
-        normalizer_version: number;
-        is_quarantined: number;
-        data: string;
-      }>;
+    if (filters.isQuarantined !== undefined) {
+      conditions.push('is_quarantined = ?');
+      params.push(filters.isQuarantined ? 1 : 0);
+    }
 
-      const stalenessCtx = createStalenessContext(this.workspaceRoot);
-      const mapped = rows.map((row) => {
-        let parsedData: {
-          verification?: { wilsonLowerBound?: number | null; status?: string };
-          fix?: { explanation?: string; commands?: string[] };
-          poisoningFlag?: {
-            raisedAt: string;
-            reason: string;
-            status: 'reviewed' | 'dismissed' | 'confirmed';
-          } | null;
-          provenance?: unknown;
-        } = {};
-        try {
-          parsedData = JSON.parse(row.data) as typeof parsedData;
-        } catch {}
+    if (filters.query) {
+      const pattern = `%${escapeLike(filters.query)}%`;
+      conditions.push(
+        "(command LIKE ? ESCAPE '\\' OR data LIKE ? ESCAPE '\\')",
+      );
+      params.push(pattern, pattern);
+    }
 
-        const summary = verificationSummaries.get(`${row.repository_id}::${row.id}`);
-        const stale = evaluateStaleness(row.data, stalenessCtx, summary);
-        const wilsonLowerBound =
-          summary?.wilsonLowerBound ?? parsedData.verification?.wilsonLowerBound ?? null;
-        const verificationStatus =
-          summary?.status ?? parsedData.verification?.status ?? 'unverified';
+    const where =
+      conditions.length > 0
+        ? `WHERE ${conditions.join(' AND ')}`
+        : '';
 
-        return {
-          id: row.id,
-          fingerprint: row.fingerprint,
-          command: row.command,
-          commandFamily: row.command_family,
-          exitCode: row.exit_code,
-          repositoryId: row.repository_id,
-          createdAt: row.created_at,
-          normalizerVersion: row.normalizer_version,
-          isQuarantined: row.is_quarantined === 1,
-          wilsonLowerBound,
-          verificationStatus,
-          fixExplanation: parsedData.fix?.explanation ?? '',
-          fixCommands: parsedData.fix?.commands ?? [],
-          poisoningFlag: parsedData.poisoningFlag ?? null,
-          provenance: parsedData.provenance ?? {},
-          isStale: stale.isStale,
-          staleReasons: stale.staleReasons,
+    const requestedLimit = filters.limit ?? 100;
+    const requestedOffset = filters.offset ?? 0;
+
+    const limit =
+      Number.isSafeInteger(requestedLimit) && requestedLimit >= 0
+        ? requestedLimit
+        : 100;
+
+    const offset =
+      Number.isSafeInteger(requestedOffset) && requestedOffset >= 0
+        ? requestedOffset
+        : 0;
+
+    const filterByStale = filters.isStale !== undefined;
+
+    type RecordRow = {
+      id: string;
+      fingerprint: string;
+      command: string;
+      command_family: string;
+      exit_code: number;
+      repository_id: string;
+      created_at: string;
+      normalizer_version: number;
+      is_quarantined: number;
+      data: string;
+    };
+
+    const sql = `
+      SELECT
+        id, fingerprint, command, command_family,
+        exit_code, repository_id, created_at,
+        normalizer_version, is_quarantined, data
+      FROM records
+      ${where}
+      ORDER BY created_at DESC, id DESC
+      LIMIT ? OFFSET ?
+    `;
+
+    const statement = db.prepare(sql);
+    const stalenessCtx = createStalenessContext(this.workspaceRoot);
+
+    const mapRow = (row: RecordRow) => {
+      let parsedData: {
+        verification?: {
+          wilsonLowerBound?: number | null;
+          status?: string;
         };
-      });
+        fix?: {
+          explanation?: string;
+          commands?: string[];
+        };
+        poisoningFlag?: {
+          raisedAt: string;
+          reason: string;
+          status: 'reviewed' | 'dismissed' | 'confirmed';
+        } | null;
+        provenance?: unknown;
+      } = {};
 
-      if (!filterByStale) return mapped;
-      return mapped.filter((r) => r.isStale === filters.isStale).slice(offset, offset + limit);
-    }, []);
-  }
+      try {
+        const parsed: unknown = JSON.parse(row.data);
 
+        if (
+          typeof parsed === 'object' &&
+          parsed !== null &&
+          !Array.isArray(parsed)
+        ) {
+          parsedData = parsed as typeof parsedData;
+        }
+      } catch {
+        // Keep display metadata defensive.
+      }
+
+      const summary = verificationSummaries.get(
+        `${row.repository_id}::${row.id}`,
+      );
+
+      const stale = evaluateStaleness(
+        row.data,
+        stalenessCtx,
+        summary,
+      );
+
+      const wilsonLowerBound =
+        summary?.wilsonLowerBound ??
+        parsedData.verification?.wilsonLowerBound ??
+        null;
+
+      const verificationStatus =
+        summary?.status ??
+        parsedData.verification?.status ??
+        'unverified';
+
+      return {
+        id: row.id,
+        fingerprint: row.fingerprint,
+        command: row.command,
+        commandFamily: row.command_family,
+        exitCode: row.exit_code,
+        repositoryId: row.repository_id,
+        createdAt: row.created_at,
+        normalizerVersion: row.normalizer_version,
+        isQuarantined: row.is_quarantined === 1,
+        wilsonLowerBound,
+        verificationStatus,
+        fixExplanation: parsedData.fix?.explanation ?? '',
+        fixCommands: parsedData.fix?.commands ?? [],
+        poisoningFlag: parsedData.poisoningFlag ?? null,
+        provenance: parsedData.provenance ?? {},
+        isStale: stale.isStale,
+        staleReasons: stale.staleReasons,
+      };
+    };
+
+    // Normal database pagination.
+    if (!filterByStale) {
+      if (limit === 0) return [];
+
+      const rows = statement.all(
+        ...params,
+        limit,
+        offset,
+      ) as RecordRow[];
+
+      return rows.map(mapRow);
+    }
+
+    // No matches need to be collected for a zero-sized page.
+    if (limit === 0) return [];
+
+    const scanPageSize = 500;
+    const requiredMatches = offset + limit;
+    const matching: ReturnType<typeof mapRow>[] = [];
+
+    let scanOffset = 0;
+
+    // Keep a consistent SQLite read snapshot across batches.
+    db.prepare('BEGIN DEFERRED').run();
+
+    try {
+      while (matching.length < requiredMatches) {
+        const rows = statement.all(
+          ...params,
+          scanPageSize,
+          scanOffset,
+        ) as RecordRow[];
+
+        if (rows.length === 0) break;
+
+        for (const row of rows) {
+          const mapped = mapRow(row);
+
+          if (mapped.isStale === filters.isStale) {
+            matching.push(mapped);
+          }
+
+          if (matching.length >= requiredMatches) break;
+        }
+
+        scanOffset += rows.length;
+
+        if (rows.length < scanPageSize) break;
+      }
+
+     db.prepare('COMMIT').run();
+    } catch (error: unknown) {
+      try {
+       db.prepare('ROLLBACK').run();
+      } catch {
+        // Preserve the original evaluation or database error.
+      }
+
+      throw error;
+    }
+
+    return matching.slice(offset, requiredMatches);
+  }, []);
+}
   getRecordById(id: string): (Record<string, unknown> & { command?: string }) | null {
     const verificationSummaries = this.loadVerificationSummaries();
 
