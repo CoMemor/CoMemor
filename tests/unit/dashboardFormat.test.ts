@@ -20,6 +20,20 @@ describe('dashboard format helpers: Git branch & Wilson confidence', () => {
         isDetached: false,
         isMissing: false,
       });
+
+      expect(formatGitBranch({ branch: '', gitBranch: 'main' })).toEqual({
+        label: 'main',
+        rawBranch: 'main',
+        isDetached: false,
+        isMissing: false,
+      });
+
+      expect(formatGitBranch({ branch: '   ', gitBranch: 'main' })).toEqual({
+        label: 'main',
+        rawBranch: 'main',
+        isDetached: false,
+        isMissing: false,
+      });
     });
 
     it('surfaces detached HEAD explicitly', () => {

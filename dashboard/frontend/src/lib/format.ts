@@ -113,7 +113,9 @@ export interface GitBranchDisplay {
 export function formatGitBranch(
   provenance?: { branch?: string | null; gitBranch?: string | null } | null,
 ): GitBranchDisplay {
-  const raw = (provenance?.branch ?? provenance?.gitBranch ?? '').trim();
+  const primary = provenance?.branch?.trim();
+  const fallback = provenance?.gitBranch?.trim();
+  const raw = primary || fallback || '';
   if (!raw) {
     return {
       label: 'No branch',
