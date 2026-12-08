@@ -5,10 +5,9 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { MemoryService } from '../../src/core/memoryService.js';
 import { CURRENT_NORMALIZER_VERSION } from '../../src/core/normalize.js';
-import { checkRecordStaleness, getLockfileHashes } from '../../src/core/staleness.js';
+import { checkRecordStaleness } from '../../src/core/staleness.js';
 import type { MemoryRecord } from '../../src/types.js';
 import { BridgeStorage, escapeLike } from '../../dashboard/bridge/src/db.js';
-
 
 interface DetailShape {
   isStale?: boolean;
@@ -100,42 +99,11 @@ describe('BridgeStorage: search and live staleness', () => {
       expect(storage.getRecords({ query: '%' })).toHaveLength(0);
       expect(storage.getRecords({ query: 'zod' })).toHaveLength(1);
     } finally {
-      storage.close?.();
+      storage.close();
     }
   });
 
   it('reports fresh records as not stale, with no reasons', () => {
-    const db = new DatabaseSync(dbPath(), { readOnly: true });
-
-    try {
-      const records = db.prepare('SELECT id, data FROM records').all() as {
-        id: string;
-        data: string;
-      }[];
-
-      console.error(
-        'LOCKFILE HASH COMPARISON:',
-        JSON.stringify(
-          {
-            workspaceRoot: tmpDir,
-            currentHashes: getLockfileHashes(tmpDir),
-            records: records.map((r) => {
-              const record = JSON.parse(r.data) as MemoryRecord;
-
-              return {
-                id: r.id,
-                recordedHashes: record.environment.lockfileHashes,
-              };
-            }),
-          },
-          null,
-          2,
-        ),
-      );
-    } finally {
-      db.close();
-    }
-
     const rows = new BridgeStorage(memoryDir).getRecords({});
 
     expect(rows).toHaveLength(2);

@@ -106,8 +106,7 @@ export function buildServer(customMemoryDir?: string) {
   const fastify = Fastify({
     logger: false, // Don't clutter console output
   });
-   
-  
+
   // Reject non-loopback Host headers (blocks DNS rebinding against the local bridge).
   fastify.addHook('onRequest', async (request, reply) => {
     if (!isAllowedHost(request.headers.host)) {
@@ -196,7 +195,7 @@ export function buildServer(customMemoryDir?: string) {
       commandFamily: query.commandFamily,
       isQuarantined: query.isQuarantined !== undefined ? query.isQuarantined === 'true' : undefined,
       query: query.query?.slice(0, 200),
-           limit: clampInt(query.limit, 100, 1, 500),
+      limit: clampInt(query.limit, 100, 1, 500),
       offset: clampInt(query.offset, 0, 0, 1_000_000),
     });
   });
