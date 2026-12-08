@@ -37,6 +37,9 @@ export interface RecordSummary {
   isQuarantined: boolean;
   wilsonLowerBound: number | null;
   verificationStatus: string;
+  verificationAttempts?: number;
+  verificationSuccesses?: number;
+  verificationFailures?: number;
   fixExplanation: string;
 }
 
