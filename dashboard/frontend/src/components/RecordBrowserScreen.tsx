@@ -133,10 +133,7 @@ export function RecordBrowserScreen({
   }, [records, familyFilter, branchFilter, statusFilter, searchTerm, sortKey, sortDesc]);
 
   const hasFilters =
-    searchTerm !== '' ||
-    familyFilter !== 'all' ||
-    branchFilter !== 'all' ||
-    statusFilter !== 'all';
+    searchTerm !== '' || familyFilter !== 'all' || branchFilter !== 'all' || statusFilter !== 'all';
   const resetFilters = () => {
     setSearchTerm('');
     setFamilyFilter('all');

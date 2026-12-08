@@ -154,7 +154,11 @@ export function formatWilsonConfidence(
   attemptCount?: number,
   successCount?: number,
 ): WilsonConfidenceDisplay {
-  if (wilsonLowerBound === null || wilsonLowerBound === undefined || Number.isNaN(wilsonLowerBound)) {
+  if (
+    wilsonLowerBound === null ||
+    wilsonLowerBound === undefined ||
+    Number.isNaN(wilsonLowerBound)
+  ) {
     return {
       percent: '—',
       context: 'No outcomes yet',
