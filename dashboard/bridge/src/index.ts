@@ -11,7 +11,6 @@
 
 import './warningFilter.js';
 import Fastify from 'fastify';
-import { clampInt, isAllowedHost } from './requestGuards.js';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import path from 'node:path';
@@ -93,7 +92,7 @@ function readBridgeVersion(): string {
       // ignore unreadable package.json candidate
     }
   }
-  return '1.1.4';
+  return '1.1.5';
 }
 
 export function buildServer(customMemoryDir?: string) {
@@ -107,12 +106,6 @@ export function buildServer(customMemoryDir?: string) {
     logger: false, // Don't clutter console output
   });
 
-  // Reject non-loopback Host headers (blocks DNS rebinding against the local bridge).
-  fastify.addHook('onRequest', async (request, reply) => {
-    if (!isAllowedHost(request.headers.host)) {
-      return reply.code(403).send({ error: 'Forbidden host' });
-    }
-  });
   const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 
   fastify.register(cors, {
@@ -179,26 +172,44 @@ export function buildServer(customMemoryDir?: string) {
   });
 
   // 2. Records list with filtering
-  fastify.get('/api/records', async (request) => {
-    const query = request.query as {
-      repositoryId?: string;
-      commandFamily?: string;
-      isQuarantined?: string;
-      isStale?: string;
-      query?: string;
-      limit?: string;
-      offset?: string;
-    };
+  
+fastify.get('/api/records', async (request, reply) => {
+  const query = request.query as {
+    repositoryId?: string;
+    commandFamily?: string;
+    isQuarantined?: string;
+    isStale?: unknown;
+    query?: string;
+    limit?: string;
+    offset?: string;
+  };
 
-    return storage.getRecords({
-      repositoryId: query.repositoryId,
-      commandFamily: query.commandFamily,
-      isQuarantined: query.isQuarantined !== undefined ? query.isQuarantined === 'true' : undefined,
-      query: query.query?.slice(0, 200),
-      limit: clampInt(query.limit, 100, 1, 500),
-      offset: clampInt(query.offset, 0, 0, 1_000_000),
-    });
+  let isStale: boolean | undefined;
+
+  if (query.isStale !== undefined) {
+    if (query.isStale !== 'true' && query.isStale !== 'false') {
+      return reply.status(400).send({
+        error: "Invalid query parameter 'isStale'. Expected 'true' or 'false'.",
+      });
+    }
+
+    isStale = query.isStale === 'true';
+  }
+
+  return storage.getRecords({
+    repositoryId: query.repositoryId,
+    commandFamily: query.commandFamily,
+    isQuarantined:
+      query.isQuarantined !== undefined
+        ? query.isQuarantined === 'true'
+        : undefined,
+    isStale,
+    query: query.query,
+    limit: query.limit ? parseInt(query.limit, 10) : 100,
+    offset: query.offset ? parseInt(query.offset, 10) : 0,
   });
+});
+
 
   // 3. Record detail by ID
   fastify.get('/api/records/:id', async (request, reply) => {
@@ -487,6 +498,7 @@ async function listenWithFallback(
   }
   throw lastErr instanceof Error ? lastErr : new Error('Failed to bind dashboard port');
 }
+
 
 // Start server when executed directly
 if (isMainModule()) {

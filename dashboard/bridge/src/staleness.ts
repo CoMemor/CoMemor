@@ -35,6 +35,7 @@ export function createStalenessContext(
   return { workspaceRoot, lockfileHashes: getLockfileHashes(workspaceRoot), now };
 }
 
+
 export function evaluateStaleness(
   rawRecordJson: string,
   ctx: StalenessContext,
@@ -42,7 +43,18 @@ export function evaluateStaleness(
   currentHashes: Record<string, string> = ctx.lockfileHashes,
 ): StalenessResult {
   try {
-    const record = JSON.parse(rawRecordJson) as MemoryRecord;
+    const parsed: unknown = JSON.parse(rawRecordJson);
+
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      Array.isArray(parsed)
+    ) {
+      throw new TypeError('Expected a JSON object representing a memory record');
+    }
+
+    const record = parsed as MemoryRecord;
+
     return checkRecordStaleness(
       record,
       ctx.workspaceRoot,
@@ -51,8 +63,18 @@ export function evaluateStaleness(
       summary as unknown as CoreSummary,
       currentHashes,
     );
-  } catch {
-    // Unreadable or unexpectedly shaped record: report "not stale" instead of breaking the list.
-    return { isStale: false, staleReasons: [] };
+  } catch (error: unknown) {
+    const reason =
+      error instanceof Error
+        ? error.message
+        : 'Unknown staleness evaluation error';
+
+    return {
+      isStale: true,
+      staleReasons: [
+        `Staleness evaluation failed: ${reason}`,
+      ],
+    };
   }
 }
+

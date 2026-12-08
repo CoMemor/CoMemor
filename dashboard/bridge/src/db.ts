@@ -395,7 +395,7 @@ export class BridgeStorage {
       // Staleness is evaluated live (not in SQL). When filtering on it, load the matching rows
       // (capped) first and apply limit/offset afterwards.
       const filterByStale = filters.isStale !== undefined;
-      const pageClause = filterByStale ? `LIMIT ${String(STALE_SCAN_CAP)}` : 'LIMIT ? OFFSET ?';
+      
 
       const sql = `SELECT id, fingerprint, command, command_family, exit_code, repository_id, created_at, normalizer_version, is_quarantined, data FROM records ${where} ORDER BY created_at DESC ${pageClause}`;
       if (!filterByStale) params.push(limit, offset);
