@@ -217,6 +217,10 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
   return { risk, riskReasons: reasons };
 }
 
+function stripQuotes(value: string): string {
+  return value.replace(/^(['"])(.*)\1$/, '$2').replace(/['"]/g, '');
+}
+
 export class CommandPolicyEngine {
   private workspaceRoot: string;
   private memoryDir: string;
@@ -276,7 +280,7 @@ export class CommandPolicyEngine {
 
     // 3. Parse binary and arguments without shell evaluation
     const parts = trimmed.split(/\s+/);
-    const rawBinary = parts[0] ?? '';
+    const rawBinary = stripQuotes(parts[0] ?? '');
     const binary = path
       .basename(rawBinary)
       .toLowerCase()
@@ -340,7 +344,8 @@ export class CommandPolicyEngine {
     // 6. Path containment checks on all arguments
     for (const arg of args) {
       const candidates = arg.includes('=') ? [arg.slice(arg.indexOf('=') + 1)] : [arg];
-      for (const cand of candidates) {
+      for (const rawCand of candidates) {
+        const cand = stripQuotes(rawCand);
         if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
 
         const isPathLike =

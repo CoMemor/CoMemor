@@ -109,6 +109,35 @@ describe('CommandPolicyEngine — path traversal', () => {
     const result = engine.validateCommand('npm test ./src/index.ts');
     expect(result.allowed).toBe(true);
   });
+
+  it('blocks quoted path traversal and quoted absolute paths outside workspace', () => {
+    const escapingCommands = [
+      'python "../outside/exploit.py"',
+      "python '../outside/exploit.py'",
+      'pytest "/etc/passwd"',
+      'pytest "C:\\\\Windows\\\\System32\\\\evil.py"',
+      'tsc --project="../outside/tsconfig.json"',
+      "tsc --project='../outside/tsconfig.json'",
+    ];
+
+    for (const cmd of escapingCommands) {
+      const result = engine.validateCommand(cmd);
+      expect(result.allowed, `Expected "${cmd}" to be blocked`).toBe(false);
+      expect(result.risk).toBe('high');
+      expect(result.reason).toContain('Workspace escape attempt');
+    }
+  });
+
+  it('allows quoted paths that resolve inside workspace', () => {
+    expect(engine.validateCommand('npm test "./src/index.ts"').allowed).toBe(true);
+    expect(engine.validateCommand("tsc --project='./tsconfig.json'").allowed).toBe(true);
+  });
+
+  it('blocks quoted non-allowlisted binary paths', () => {
+    const result = engine.validateCommand('"/usr/bin/bash" --version');
+    expect(result.allowed).toBe(false);
+    expect(result.risk).toBe('high');
+  });
 });
 
 describe('CommandPolicyEngine — binary allowlist', () => {
