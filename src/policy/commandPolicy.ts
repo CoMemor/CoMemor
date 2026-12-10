@@ -348,17 +348,21 @@ export class CommandPolicyEngine {
         const cand = stripQuotes(rawCand);
         if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
 
+        const isWindowsDrivePath = /^[a-zA-Z]:[\\/]/.test(cand);
+        const isWorkspaceWindows = /^[a-zA-Z]:[\\/]/.test(this.workspaceRoot);
+
         const isPathLike =
           cand.includes('/') ||
           cand.includes('\\') ||
           cand.includes('..') ||
           path.isAbsolute(cand) ||
-          /^[a-zA-Z]:[\\/]/.test(cand);
+          isWindowsDrivePath;
 
         if (isPathLike) {
+          const outsideCrossPlatform = isWindowsDrivePath && !isWorkspaceWindows;
           const resolved = path.resolve(this.workspaceRoot, cand);
           const relative = path.relative(this.workspaceRoot, resolved);
-          if (relative.startsWith('..') || path.isAbsolute(relative)) {
+          if (outsideCrossPlatform || relative.startsWith('..') || path.isAbsolute(relative)) {
             return {
               allowed: false,
               reason: `Workspace escape attempt detected in argument: '${arg}' (resolves outside workspace root)`,
