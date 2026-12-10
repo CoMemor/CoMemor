@@ -1,3 +1,12 @@
 {
-  "signedContributors": []
+  "signedContributors": [
+    {
+      "name": "monica-a-git",
+      "id": 148841723,
+      "comment_id": 7584725092,
+      "created_at": "2026-12-10T11:39:16Z",
+      "repoId": 1362324107,
+      "pullRequestNo": 29
+    }
+  ]
 }
