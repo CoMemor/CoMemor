@@ -89,10 +89,9 @@ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT WILL YOU OR US BE
 6.5 If any provision of this Agreement is found void and unenforceable, such provision will be replaced to the extent possible with a provision that comes closest to the meaning of the original provision and which is enforceable. The terms and conditions set forth in this Agreement shall apply notwithstanding any failure of essential purpose of this Agreement or any limited remedy to the maximum extent possible under law.
 
 You (Individual)
-________________________
-Name: __________________
-Address: ________________
-________________________
+Name: Vivek Saw
+email Address: viveksaw144@gmail.com
+Address: Wagle estate thane 400604
 
 Us
 ________________________
