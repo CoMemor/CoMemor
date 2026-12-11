@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -99,6 +99,18 @@ function readBridgeVersion(): string {
   return '1.1.5';
 }
 
+function parseBoundedInt(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || Number.isNaN(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
 export function buildServer(customMemoryDir?: string) {
   const memoryDir = findMemoryDir(customMemoryDir);
   const logFilePath = path.join(memoryDir, 'logs.jsonl');
@@ -191,8 +203,8 @@ export function buildServer(customMemoryDir?: string) {
       commandFamily: query.commandFamily,
       isQuarantined: query.isQuarantined !== undefined ? query.isQuarantined === 'true' : undefined,
       query: query.query,
-      limit: query.limit ? parseInt(query.limit, 10) : 100,
-      offset: query.offset ? parseInt(query.offset, 10) : 0,
+      limit: parseBoundedInt(query.limit, 100, 1, 500),
+      offset: parseBoundedInt(query.offset, 0, 0, 100_000),
     });
   });
 
@@ -238,7 +250,7 @@ export function buildServer(customMemoryDir?: string) {
   fastify.post('/api/approvals/:id/decision', async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = request.body as
-      { decision?: 'approve' | 'deny'; operatorNotes?: string } | undefined;
+      { decision?: 'approve' | 'deny'; operatorNotes?: unknown } | undefined;
 
     if (!body || !body.decision || (body.decision !== 'approve' && body.decision !== 'deny')) {
       return reply
@@ -246,7 +258,14 @@ export function buildServer(customMemoryDir?: string) {
         .send({ error: "Invalid body: 'decision' must be 'approve' or 'deny'" });
     }
 
-    const result = storage.resolveApproval(id, body.decision, body.operatorNotes);
+    const pending = storage.getPendingApprovals().find((a) => a.approvalId === id);
+    if (!pending) {
+      return reply.status(404).send({ error: 'Pending approval not found', approvalId: id });
+    }
+
+    const notes =
+      typeof body.operatorNotes === 'string' ? body.operatorNotes.slice(0, 4096) : undefined;
+    const result = storage.resolveApproval(id, body.decision, notes);
     return {
       success: true,
       approvalId: id,
@@ -449,7 +468,7 @@ function isMainModule(): boolean {
   }
 }
 
-async function listenWithFallback(
+export async function listenWithFallback(
   fastify: ReturnType<typeof buildServer>['fastify'],
   host: string,
   preferredPort: number,
@@ -475,7 +494,8 @@ async function listenWithFallback(
     } catch (err: unknown) {
       lastErr = err;
       const code = (err as { code?: string } | null)?.code;
-      if (code === 'EADDRINUSE' && autoPort) {
+      // On Windows, excluded/Hyper-V port ranges reject bind with EACCES instead of EADDRINUSE
+      if ((code === 'EADDRINUSE' || code === 'EACCES') && autoPort) {
         continue;
       }
       throw err;

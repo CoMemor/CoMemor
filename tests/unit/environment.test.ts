@@ -40,6 +40,8 @@ describe('inferPackageManagerFromCommand', () => {
     ['cargo build --release', 'cargo'],
     ['go run main.go', 'go'],
     ['poetry install', 'poetry'],
+    ['uv sync', 'uv'],
+    ['uvx ruff check .', 'uv'],
     ['pip install flask', 'pip'],
     ['pip3 install flask', 'pip'],
     ['python script.py', 'pip'],
@@ -190,6 +192,11 @@ describe('inferPackageManagerFromLockfiles', () => {
     expect(inferPackageManagerFromLockfiles(tmpDir)).toBe('go');
   });
 
+  it('detects uv from uv.lock', () => {
+    fs.writeFileSync(path.join(tmpDir, 'uv.lock'), '');
+    expect(inferPackageManagerFromLockfiles(tmpDir)).toBe('uv');
+  });
+
   it('returns null with no lockfiles', () => {
     expect(inferPackageManagerFromLockfiles(tmpDir)).toBeNull();
   });
@@ -245,7 +252,7 @@ describe('getLockfileHashes', () => {
     expect(vals[0]).not.toBe(vals[1]);
   });
 
-  it.each(['bun.lock', 'bun.lockb', 'deno.lock'])('hashes %s', (file) => {
+  it.each(['bun.lock', 'bun.lockb', 'deno.lock', 'uv.lock'])('hashes %s', (file) => {
     fs.writeFileSync(path.join(tmpDir, file), `${file} contents`);
     const hashes = getLockfileHashes(tmpDir);
     expect(hashes[file]).toMatch(/^[0-9a-f]{64}$/);

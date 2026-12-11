@@ -33,10 +33,13 @@ export const ALLOWED_BINARIES = new Set([
   'yarn',
   'bun',
   'bunx',
+  'deno',
   'cargo',
   'pytest',
   'python',
   'python3',
+  'uv',
+  'uvx',
   'go',
   'vitest',
   'tsc',
@@ -107,6 +110,7 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
   switch (binary) {
     case 'npx':
     case 'bunx':
+    case 'uvx':
       // Remote package runners: may download and execute arbitrary code
       risk = 'high';
       reasons.push(
@@ -199,6 +203,34 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
         reasons.push(
           `'cargo ${sub}' may execute Cargo build scripts (build.rs) and procedural macros ` +
             `during compilation. These run arbitrary Rust code with the build system's privileges.`,
+        );
+      }
+      break;
+
+    case 'deno':
+      if (sub === 'install' || sub === 'add') {
+        risk = 'medium';
+        reasons.push(
+          `'deno ${sub}' installs remote or registry dependencies and may register executables.`,
+        );
+      } else if (sub === 'run' || sub === 'task') {
+        risk = 'medium';
+        reasons.push(
+          `'deno ${sub}' executes repository-controlled scripts or tasks defined in deno.json.`,
+        );
+      }
+      break;
+
+    case 'uv':
+      if (sub === 'sync' || sub === 'add' || sub === 'pip') {
+        risk = 'medium';
+        reasons.push(
+          `'uv ${sub}' resolves and installs Python dependencies, which may build source distributions.`,
+        );
+      } else if (sub === 'run') {
+        risk = 'medium';
+        reasons.push(
+          `'uv run' executes a command or script inside the project environment without inspecting its target.`,
         );
       }
       break;

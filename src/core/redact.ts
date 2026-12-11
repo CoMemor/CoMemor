@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -22,6 +22,10 @@ const AWS_KEY_REGEX = /(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A
 const SLACK_TOKEN_REGEX = /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g;
 const HF_TOKEN_REGEX = /\bhf_[A-Za-z0-9]{34,}\b/g;
 const GOOGLE_API_KEY_REGEX = /\bAIza[0-9A-Za-z-_]{35}\b/g;
+const NPM_TOKEN_REGEX = /\bnpm_[A-Za-z0-9]{20,}\b/g;
+const PYPI_TOKEN_REGEX = /\bpypi-AgEI[A-Za-z0-9_-]{20,}\b/g;
+const GITLAB_PAT_REGEX = /\bglpat-[A-Za-z0-9_-]{16,}\b/g;
+const STRIPE_KEY_REGEX = /\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b/g;
 const JWT_REGEX = /ey[A-Za-z0-9-_=]+\.ey[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]*/g;
 const PEM_KEY_REGEX = /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g;
 
@@ -74,6 +78,10 @@ export function redactSensitiveData(text: string): string {
   sanitized = sanitized.replace(SLACK_TOKEN_REGEX, '[REDACTED_SLACK_TOKEN]');
   sanitized = sanitized.replace(HF_TOKEN_REGEX, '[REDACTED_HF_TOKEN]');
   sanitized = sanitized.replace(GOOGLE_API_KEY_REGEX, '[REDACTED_GOOGLE_KEY]');
+  sanitized = sanitized.replace(NPM_TOKEN_REGEX, '[REDACTED_NPM_TOKEN]');
+  sanitized = sanitized.replace(PYPI_TOKEN_REGEX, '[REDACTED_PYPI_TOKEN]');
+  sanitized = sanitized.replace(GITLAB_PAT_REGEX, '[REDACTED_GITLAB_TOKEN]');
+  sanitized = sanitized.replace(STRIPE_KEY_REGEX, '[REDACTED_STRIPE_KEY]');
   sanitized = sanitized.replace(BEARER_AUTH_REGEX, 'Authorization: Bearer [REDACTED_BEARER_TOKEN]');
   sanitized = sanitized.replace(ENV_SECRET_ASSIGNMENT_REGEX, '$1$2[REDACTED_ENV_SECRET]');
   sanitized = sanitized.replace(URI_CREDENTIALS_REGEX, '$1[REDACTED_CREDENTIALS]$2');

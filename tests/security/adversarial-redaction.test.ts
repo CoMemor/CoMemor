@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -159,6 +159,30 @@ describe('Adversarial Secret Redaction Test Suite', () => {
       category: 'extended_provider',
       name: 'Google Cloud / Maps API Key',
       input: 'key: AIzaSyA1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q',
+      isSecret: true,
+      expectedRedacted: true,
+    },
+    {
+      category: 'extended_provider',
+      name: 'npm automation token',
+      input: '//registry.npmjs.org/:_authToken=' + 'npm_' + 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789',
+      isSecret: true,
+      expectedRedacted: true,
+    },
+    {
+      category: 'extended_provider',
+      name: 'GitLab Personal Access Token',
+      input: 'remote: HTTP Basic: ' + 'glpat-' + 'AbCdEf1234567890GhIj',
+      isSecret: true,
+      expectedRedacted: true,
+    },
+    {
+      category: 'extended_provider',
+      name: 'Stripe Secret Key',
+      input:
+        'StripeAuthenticationError: Invalid API Key provided: ' +
+        'sk_live_' +
+        '1234567890AbCdEfGhIj',
       isSecret: true,
       expectedRedacted: true,
     },
