@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildServer } from '../../dashboard/bridge/src/index.js';
+import { buildServer, listenWithFallback } from '../../dashboard/bridge/src/index.js';
 
 describe('Dashboard Bridge Static Asset Serving & SPA Routing', () => {
   let tmpDir: string;
@@ -110,4 +110,39 @@ describe('Dashboard Bridge Static Asset Serving & SPA Routing', () => {
       storage.close();
     }
   }, 15000);
+
+  it('listenWithFallback skips EACCES and EADDRINUSE ports when autoPort is enabled', async () => {
+    const attempts: number[] = [];
+    const fakeFastify = {
+      listen: ({ port }: { port: number; host: string }) => {
+        attempts.push(port);
+        if (port === 4321) {
+          return Promise.reject(Object.assign(new Error('in use'), { code: 'EADDRINUSE' }));
+        }
+        if (port === 4322) {
+          return Promise.reject(Object.assign(new Error('permission denied'), { code: 'EACCES' }));
+        }
+        return Promise.resolve(`http://127.0.0.1:${String(port)}`);
+      },
+      server: {
+        address: () => ({ port: 4323, address: '127.0.0.1', family: 'IPv4' }),
+      },
+    } as unknown as ReturnType<typeof buildServer>['fastify'];
+
+    const result = await listenWithFallback(fakeFastify, '127.0.0.1', 4321, true);
+    expect(attempts).toEqual([4321, 4322, 4323]);
+    expect(result).toEqual({ address: 'http://127.0.0.1:4323', port: 4323 });
+  });
+
+  it('listenWithFallback rethrows EACCES when autoPort is disabled', async () => {
+    const fakeFastify = {
+      listen: () =>
+        Promise.reject(Object.assign(new Error('permission denied'), { code: 'EACCES' })),
+      server: { address: () => null },
+    } as unknown as ReturnType<typeof buildServer>['fastify'];
+
+    await expect(listenWithFallback(fakeFastify, '127.0.0.1', 4321, false)).rejects.toThrow(
+      'permission denied',
+    );
+  });
 });

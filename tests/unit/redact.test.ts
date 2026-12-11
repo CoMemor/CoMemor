@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -39,5 +39,22 @@ describe('redactSensitiveData', () => {
     const clean = redactSensitiveData(text);
     expect(clean).toContain('[REDACTED_HIGH_ENTROPY]');
     expect(clean).not.toContain(highEntropy);
+  });
+
+  it('redacts npm, PyPI, GitLab, and Stripe tokens', () => {
+    const npmTok = 'npm_' + 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
+    const pypiTok = 'pypi-AgEI' + 'cHlwaS5vcmcCJGY1234567890abcdef';
+    const gitlabTok = 'glpat-' + 'AbCdEf1234567890GhIj';
+    const stripeTok = 'sk_live_' + '1234567890AbCdEfGhIj';
+    const raw = [npmTok, pypiTok, gitlabTok, stripeTok].join(' ');
+    const clean = redactSensitiveData(raw);
+    expect(clean).toContain('[REDACTED_NPM_TOKEN]');
+    expect(clean).toContain('[REDACTED_PYPI_TOKEN]');
+    expect(clean).toContain('[REDACTED_GITLAB_TOKEN]');
+    expect(clean).toContain('[REDACTED_STRIPE_KEY]');
+    expect(clean).not.toContain('npm_AbCd');
+    expect(clean).not.toContain('pypi-AgEI');
+    expect(clean).not.toContain('glpat-AbCd');
+    expect(clean).not.toContain('sk_live_');
   });
 });

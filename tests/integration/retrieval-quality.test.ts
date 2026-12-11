@@ -115,8 +115,8 @@ const RECORDS: Partial<MemoryRecord>[] = [
   rec(
     'cargo-lifetime-error',
     'cargo build',
-    'error lifetime may not live long enough returning reference to local variable src/lib.rs 22',
-    'Add explicit lifetime annotation or return owned value',
+    'error[E0308] mismatched types expected struct String found &str at src/lib.rs 22',
+    'Convert string slice with .to_string() or adjust return type',
   ),
   // Boilerplate-heavy record — should NOT match TypeScript queries
   rec(
@@ -135,6 +135,13 @@ const FIXTURES: RetrievalFixture[] = [
       'error TS2322 Type string is not assignable to type number at src/models/user.ts 15',
     relevant: ['ts-type-error'],
     hardNegatives: ['npm-generic-failure', 'eaddrinuse-port', 'pytest-import-error'],
+  },
+  {
+    description: 'Rust compiler error code (E0308)',
+    queryCommand: 'cargo build',
+    queryOutput: 'Compiling app v0.1.0\nerror[E0308] mismatched types at src/main.rs 42',
+    relevant: ['cargo-lifetime-error'],
+    hardNegatives: ['npm-generic-failure', 'ts-type-error'],
   },
   {
     description: 'Node module-not-found (error code at end of log)',

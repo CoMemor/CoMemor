@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -449,7 +449,7 @@ function isMainModule(): boolean {
   }
 }
 
-async function listenWithFallback(
+export async function listenWithFallback(
   fastify: ReturnType<typeof buildServer>['fastify'],
   host: string,
   preferredPort: number,
@@ -475,7 +475,8 @@ async function listenWithFallback(
     } catch (err: unknown) {
       lastErr = err;
       const code = (err as { code?: string } | null)?.code;
-      if (code === 'EADDRINUSE' && autoPort) {
+      // On Windows, excluded/Hyper-V port ranges reject bind with EACCES instead of EADDRINUSE
+      if ((code === 'EADDRINUSE' || code === 'EACCES') && autoPort) {
         continue;
       }
       throw err;

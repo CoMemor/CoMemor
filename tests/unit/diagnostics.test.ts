@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -41,6 +41,18 @@ describe('extractDiagnosticSignals', () => {
     const log = `Error: listen EADDRINUSE: address already in use :::3000`;
     const signals = extractDiagnosticSignals(log);
     expect(signals.errorCodes).toContain('EADDRINUSE');
+  });
+
+  it('extracts Rust compiler and SQLite error codes', () => {
+    const rustLog = `error[E0308]: mismatched types\n --> src/main.rs:14:9`;
+    const rustSignals = extractDiagnosticSignals(rustLog);
+    expect(rustSignals.errorCodes).toContain('E0308');
+    expect(rustSignals.filePaths).toContain('/main.rs');
+
+    const sqliteLog = `SqliteError: SQLITE_BUSY: database is locked`;
+    const sqliteSignals = extractDiagnosticSignals(sqliteLog);
+    expect(sqliteSignals.errorCodes).toContain('SQLITE_BUSY');
+    expect(sqliteSignals.exceptionNames).toContain('SqliteError');
   });
 
   it('extracts exception names (TypeError, ReferenceError, ImportError)', () => {
