@@ -185,4 +185,41 @@ describe('assessStaleness', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('detects drift when bun.lock or deno.lock changes or a tracked lockfile is deleted', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'staleness-bun-deno-drift-'));
+    try {
+      const bunLockPath = path.join(tmpDir, 'bun.lock');
+      const denoLockPath = path.join(tmpDir, 'deno.lock');
+      fs.writeFileSync(bunLockPath, 'bun lock v1', 'utf8');
+      fs.writeFileSync(denoLockPath, 'deno lock v1', 'utf8');
+
+      const hashes = getLockfileHashes(tmpDir);
+      const now = new Date('2026-12-01T00:00:00.000Z');
+      const created10dAgo = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000).toISOString();
+
+      const record: MemoryRecord = {
+        ...baseRecord,
+        createdAt: created10dAgo,
+        environment: { ...baseRecord.environment, lockfileHashes: hashes },
+      };
+
+      expect(checkRecordStaleness(record, tmpDir, 1, now).isStale).toBe(false);
+
+      // Mutate bun.lock -> drift detected
+      fs.writeFileSync(bunLockPath, 'bun lock v2', 'utf8');
+      const bunDrift = checkRecordStaleness(record, tmpDir, 1, now);
+      expect(bunDrift.isStale).toBe(true);
+      expect(bunDrift.staleReasons.some((r) => r.includes('bun.lock'))).toBe(true);
+
+      // Restore bun.lock and delete deno.lock -> missing lockfile detected
+      fs.writeFileSync(bunLockPath, 'bun lock v1', 'utf8');
+      fs.unlinkSync(denoLockPath);
+      const deletedDeno = checkRecordStaleness(record, tmpDir, 1, now);
+      expect(deletedDeno.isStale).toBe(true);
+      expect(deletedDeno.staleReasons.some((r) => r.includes('deno.lock'))).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
