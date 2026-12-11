@@ -12,7 +12,12 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CommandPolicyEngine, ALLOWED_BINARIES } from '../../src/policy/commandPolicy.js';
+import {
+  CommandPolicyEngine,
+  ALLOWED_BINARIES,
+  tokenizeCommand,
+  isOutsideWorkspace,
+} from '../../src/policy/commandPolicy.js';
 
 function makeTmpDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'cpe-test-'));
@@ -137,6 +142,57 @@ describe('CommandPolicyEngine — path traversal', () => {
     const result = engine.validateCommand('"/usr/bin/bash" --version');
     expect(result.allowed).toBe(false);
     expect(result.risk).toBe('high');
+  });
+
+  it('preserves quoted arguments containing spaces and handles escaped quotes', () => {
+    const spaced = tokenizeCommand('python "src/my script.py" --flag "a\\"b"');
+    expect(spaced).toEqual({
+      ok: true,
+      tokens: ['python', 'src/my script.py', '--flag', 'a"b'],
+    });
+
+    const allowed = engine.validateCommand('python "src/my script.py"');
+    expect(allowed.allowed).toBe(true);
+    expect(allowed.parsed?.args).toEqual(['src/my script.py']);
+
+    const escaped = engine.validateCommand('python "../other dir/exploit.py"');
+    expect(escaped.allowed).toBe(false);
+    expect(escaped.risk).toBe('high');
+  });
+
+  it('rejects malformed or unterminated quotes', () => {
+    for (const cmd of ['python "../outside.py', "pytest '/etc/passwd", 'npm test "src/a b.ts']) {
+      const result = engine.validateCommand(cmd);
+      expect(result.allowed, `Expected "${cmd}" to be rejected`).toBe(false);
+      expect(result.risk).toBe('high');
+      expect(result.reason).toContain('unterminated');
+    }
+  });
+
+  it('enforces cross-platform path containment rules', () => {
+    // Different Windows drive letters
+    expect(isOutsideWorkspace('C:\\workspace', 'D:\\workspace\\index.ts')).toBe(true);
+
+    // UNC paths
+    expect(isOutsideWorkspace('C:\\workspace', '\\\\server\\share\\file.py')).toBe(true);
+    expect(isOutsideWorkspace('/tmp/workspace', '//server/share/file.py')).toBe(true);
+
+    // Windows paths evaluated against a POSIX workspace
+    expect(isOutsideWorkspace('/tmp/workspace', 'C:\\Windows\\System32\\evil.py')).toBe(true);
+
+    // Mixed forward and backward separators
+    expect(isOutsideWorkspace('/tmp/workspace', 'src\\../../etc/passwd')).toBe(true);
+    expect(isOutsideWorkspace('C:\\workspace', 'src/..\\..\\outside.py')).toBe(true);
+    expect(isOutsideWorkspace('C:\\workspace', 'src/sub\\file.ts')).toBe(false);
+
+    // Windows case-insensitive comparisons (including prefix trick)
+    expect(isOutsideWorkspace('C:\\Workspace', 'c:\\workspace\\src\\index.ts')).toBe(false);
+    expect(isOutsideWorkspace('C:\\Workspace', 'c:\\workspace-evil\\index.ts')).toBe(true);
+
+    // Policy engine rejects UNC paths directly
+    const unc = engine.validateCommand('pytest "\\\\server\\share\\test.py"');
+    expect(unc.allowed).toBe(false);
+    expect(unc.risk).toBe('high');
   });
 });
 
