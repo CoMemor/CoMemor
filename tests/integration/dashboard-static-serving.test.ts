@@ -145,4 +145,53 @@ describe('Dashboard Bridge Static Asset Serving & SPA Routing', () => {
       'permission denied',
     );
   });
+
+  it('validates /api/records pagination params and rejects unknown or already-resolved approval IDs', async () => {
+    fs.writeFileSync(
+      path.join(memoryDir, 'approvals-pending.jsonl'),
+      JSON.stringify({
+        approvalId: 'appr_http_1',
+        createdAt: new Date().toISOString(),
+        requestedCommand: 'npm test',
+        recordId: null,
+        risk: { level: 'low', reasons: ['ok'] },
+        reason: 'HTTP approval test',
+        status: 'pending',
+      }) + '\n',
+      'utf8',
+    );
+
+    const { fastify, storage } = buildServer(memoryDir);
+    try {
+      const badQueryRes = await fastify.inject({
+        method: 'GET',
+        url: '/api/records?limit=notanumber&offset=-5',
+      });
+      expect(badQueryRes.statusCode).toBe(200);
+
+      const missingApprovalRes = await fastify.inject({
+        method: 'POST',
+        url: '/api/approvals/appr_does_not_exist/decision',
+        payload: { decision: 'approve' },
+      });
+      expect(missingApprovalRes.statusCode).toBe(404);
+
+      const validApprovalRes = await fastify.inject({
+        method: 'POST',
+        url: '/api/approvals/appr_http_1/decision',
+        payload: { decision: 'approve', operatorNotes: 'looks good' },
+      });
+      expect(validApprovalRes.statusCode).toBe(200);
+
+      const duplicateApprovalRes = await fastify.inject({
+        method: 'POST',
+        url: '/api/approvals/appr_http_1/decision',
+        payload: { decision: 'deny' },
+      });
+      expect(duplicateApprovalRes.statusCode).toBe(404);
+    } finally {
+      await fastify.close();
+      storage.close();
+    }
+  });
 });

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors
+// SPDX-FileCopyrightText: 2026 Prasanna Sai S and CoMemor contributors and CoMemor contributors
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -11,6 +11,7 @@ import {
   assessStaleness,
 } from '../../src/core/match.js';
 import { checkRecordStaleness, getLockfileHashes } from '../../src/core/staleness.js';
+import { buildEnvironmentSnapshot } from '../../src/core/environment.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -180,6 +181,37 @@ describe('assessStaleness', () => {
       expect(driftRes.isStale).toBe(true);
       expect(driftRes.staleReasons).toContain(
         'Lockfile package-lock.json has changed since record was created',
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not falsely flag plain-hex lockfile hashes from buildEnvironmentSnapshot as stale', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'staleness-env-sync-'));
+    try {
+      const pkgLock = path.join(tmpDir, 'package-lock.json');
+      const uvLock = path.join(tmpDir, 'uv.lock');
+      fs.writeFileSync(pkgLock, '{"lockfileVersion":3}', 'utf8');
+      fs.writeFileSync(uvLock, 'version = 1\n', 'utf8');
+
+      const snapshot = buildEnvironmentSnapshot('uv sync', tmpDir);
+      const now = new Date('2026-12-01T00:00:00.000Z');
+      const record: MemoryRecord = {
+        ...baseRecord,
+        createdAt: now.toISOString(),
+        environment: snapshot,
+      };
+
+      const freshRes = checkRecordStaleness(record, tmpDir, 1, now);
+      expect(freshRes.isStale).toBe(false);
+      expect(freshRes.staleReasons).toHaveLength(0);
+
+      fs.writeFileSync(uvLock, 'version = 2\n', 'utf8');
+      const changedRes = checkRecordStaleness(record, tmpDir, 1, now);
+      expect(changedRes.isStale).toBe(true);
+      expect(changedRes.staleReasons).toContain(
+        'Lockfile uv.lock has changed since record was created',
       );
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });

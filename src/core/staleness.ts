@@ -11,19 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { MemoryRecord, VerificationSummary } from '../types.js';
+import { KNOWN_LOCKFILES } from './environment.js';
 
-const KNOWN_LOCKFILES = [
-  'package-lock.json',
-  'pnpm-lock.yaml',
-  'yarn.lock',
-  'bun.lock',
-  'bun.lockb',
-  'deno.lock',
-  'Cargo.lock',
-  'poetry.lock',
-  'requirements.txt',
-  'go.sum',
-];
+function normalizeSha256Hash(hash: string): string {
+  return hash
+    .trim()
+    .replace(/^sha256:/i, '')
+    .toLowerCase();
+}
 
 /**
  * Computes SHA-256 hashes for all lockfiles present in the workspace.
@@ -96,13 +91,13 @@ export function checkRecordStaleness(
     );
   }
 
-  // 2. Lockfile hash drift
+  // 2. Lockfile hash drift (normalize optional sha256: prefix so environment.ts & staleness.ts match)
   const currentHashes = getLockfileHashes(workspaceRoot);
   for (const [lockfile, recordedHash] of Object.entries(record.environment.lockfileHashes)) {
     const currentHash = currentHashes[lockfile];
     if (!currentHash) {
       staleReasons.push(`Lockfile ${lockfile} no longer exists in workspace`);
-    } else if (currentHash !== recordedHash) {
+    } else if (normalizeSha256Hash(currentHash) !== normalizeSha256Hash(recordedHash)) {
       staleReasons.push(`Lockfile ${lockfile} has changed since record was created`);
     }
   }

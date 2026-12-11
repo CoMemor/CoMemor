@@ -71,6 +71,8 @@ const LOCKFILE_PM_MAP: Record<string, PackageManager> = {
   'Pipfile.lock': 'pip',
 };
 
+export const KNOWN_LOCKFILES: readonly string[] = Object.keys(LOCKFILE_PM_MAP);
+
 // ─── Command → package manager mapping ───────────────────────────────────────
 
 const COMMAND_PM_MAP: Record<string, PackageManager> = {
