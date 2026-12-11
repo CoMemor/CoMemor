@@ -196,6 +196,104 @@ describe('CommandPolicyEngine — path traversal', () => {
   });
 });
 
+describe('tokenizeCommand — regression tests', () => {
+  it('preserves quoted paths containing spaces', () => {
+    expect(tokenizeCommand('python "src/my dir/my script.py"')).toEqual({
+      ok: true,
+      tokens: ['python', 'src/my dir/my script.py'],
+    });
+    expect(tokenizeCommand("pytest 'tests/unit tests/app test.py'")).toEqual({
+      ok: true,
+      tokens: ['pytest', 'tests/unit tests/app test.py'],
+    });
+    expect(tokenizeCommand('tsc --project="config dir/tsconfig.json"')).toEqual({
+      ok: true,
+      tokens: ['tsc', '--project=config dir/tsconfig.json'],
+    });
+  });
+
+  it('handles escaped quotes and escaped backslashes inside double quotes', () => {
+    expect(tokenizeCommand('python "src/quote\\"name.py"')).toEqual({
+      ok: true,
+      tokens: ['python', 'src/quote"name.py'],
+    });
+    expect(tokenizeCommand('python "src/dir\\\\file.py"')).toEqual({
+      ok: true,
+      tokens: ['python', 'src/dir\\file.py'],
+    });
+    expect(tokenizeCommand('python src/it\\\'s.py src/a\\"b.py')).toEqual({
+      ok: true,
+      tokens: ['python', "src/it's.py", 'src/a"b.py'],
+    });
+  });
+
+  it('preserves empty quoted arguments', () => {
+    expect(tokenizeCommand('python "" --flag \'\' src/app.py')).toEqual({
+      ok: true,
+      tokens: ['python', '', '--flag', '', 'src/app.py'],
+    });
+    expect(tokenizeCommand('npm ""')).toEqual({
+      ok: true,
+      tokens: ['npm', ''],
+    });
+  });
+
+  it('rejects unterminated quotes including trailing escaped quotes', () => {
+    const cases = [
+      { input: 'python "src/unterminated.py', kind: 'double' },
+      { input: "pytest 'tests/unterminated.py", kind: 'single' },
+      { input: 'python "trailing escape\\"', kind: 'double' },
+    ];
+    for (const { input, kind } of cases) {
+      const result = tokenizeCommand(input);
+      expect(result.ok, `Expected "${input}" to fail tokenization`).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain(`unterminated ${kind} quote`);
+      }
+    }
+  });
+});
+
+describe('isOutsideWorkspace — cross-platform regression tests', () => {
+  it('blocks different Windows drives against Windows-style workspace roots', () => {
+    expect(isOutsideWorkspace('C:\\workspace', 'D:\\workspace\\index.ts')).toBe(true);
+    expect(isOutsideWorkspace('c:\\workspace', 'd:/workspace/index.ts')).toBe(true);
+    expect(isOutsideWorkspace('C:\\workspace', 'D:secret.txt')).toBe(true);
+    expect(isOutsideWorkspace('C:\\workspace', 'c:\\workspace\\src\\index.ts')).toBe(false);
+  });
+
+  it('blocks UNC paths against both Windows and POSIX workspace roots', () => {
+    expect(isOutsideWorkspace('C:\\workspace', '\\\\server\\share\\file.py')).toBe(true);
+    expect(isOutsideWorkspace('C:\\workspace', '//server/share/file.py')).toBe(true);
+    expect(isOutsideWorkspace('/srv/workspace', '\\\\server\\share\\file.py')).toBe(true);
+    expect(isOutsideWorkspace('/srv/workspace', '//server/share/file.py')).toBe(true);
+  });
+
+  it('blocks Windows drive paths when evaluated against POSIX workspace roots', () => {
+    expect(isOutsideWorkspace('/srv/workspace', 'C:\\Windows\\System32\\evil.py')).toBe(true);
+    expect(isOutsideWorkspace('/srv/workspace', 'c:/etc/passwd')).toBe(true);
+    expect(isOutsideWorkspace('/srv/workspace', 'D:')).toBe(true);
+  });
+
+  it('normalizes mixed forward and backward separators', () => {
+    expect(isOutsideWorkspace('C:\\workspace', 'src/sub\\file.ts')).toBe(false);
+    expect(isOutsideWorkspace('C:\\workspace', 'src/..\\..\\outside.py')).toBe(true);
+    expect(isOutsideWorkspace('C:/workspace', 'src\\nested/file.ts')).toBe(false);
+    expect(isOutsideWorkspace('/srv/workspace', 'src\\sub/file.ts')).toBe(false);
+    expect(isOutsideWorkspace('/srv/workspace', 'src\\../../etc/passwd')).toBe(true);
+  });
+
+  it('performs case-insensitive containment checks for Windows-style roots', () => {
+    expect(isOutsideWorkspace('C:\\Workspace', 'c:\\workspace\\src\\index.ts')).toBe(false);
+    expect(isOutsideWorkspace('C:\\Workspace', 'C:\\WORKSPACE\\SRC\\INDEX.TS')).toBe(false);
+    expect(isOutsideWorkspace('C:\\Workspace', 'c:\\workspace')).toBe(false);
+    expect(isOutsideWorkspace('C:\\Workspace', 'c:\\workspace-evil\\index.ts')).toBe(true);
+    expect(isOutsideWorkspace('C:\\Workspace', 'C:\\workspace\\..\\workspace2\\file.ts')).toBe(
+      true,
+    );
+  });
+});
+
 describe('CommandPolicyEngine — binary allowlist', () => {
   let engine: CommandPolicyEngine;
   let tmpDir: string;
