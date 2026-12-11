@@ -38,7 +38,7 @@ function generateRecord(index: number): MemoryRecord {
   const template = ERROR_TEMPLATES[index % ERROR_TEMPLATES.length]!;
   const rawOutput = template
     .replace(/INDEX/g, String(index))
-    .replace(/LINE/g, String((index * 13) % 400 + 1));
+    .replace(/LINE/g, String(((index * 13) % 400) + 1));
   const normalized = normalizeOutput(rawOutput);
   const fingerprint = generateFingerprint(normalized);
 

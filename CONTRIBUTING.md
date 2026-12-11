@@ -6,9 +6,9 @@ Thank you for your interest in contributing to `CoMemor`! This project provides 
 
 ## 1. Prerequisites & Environment Setup
 
-* **Node.js:** Version `>= 22.5.0` is strictly required. The architecture utilizes native `node:sqlite DatabaseSync`, which is available in Node 22.5+.
-* **Package Manager:** `npm` (v10+ recommended).
-* **Git:** Required for provenance tracking.
+- **Node.js:** Version `>= 22.5.0` is strictly required. The architecture utilizes native `node:sqlite DatabaseSync`, which is available in Node 22.5+.
+- **Package Manager:** `npm` (v10+ recommended).
+- **Git:** Required for provenance tracking.
 
 ```bash
 # Clone the repository
@@ -29,6 +29,7 @@ npm run build
 > [!IMPORTANT]
 > **Zero stdout pollution.**
 > The MCP protocol relies on `process.stdout` exclusively for JSON-RPC message framing.
+>
 > - **NEVER** use `console.log()` anywhere in server source code.
 > - **NEVER** write informational or debug messages to `stdout`.
 > - All application logging must be routed through the Pino logger configured in `src/core/logger.ts`, which directs output to `process.stderr` and `.agent-memory/logs.jsonl`.
@@ -47,14 +48,15 @@ npm run check
 ```
 
 Individual commands:
-* **Typecheck:** `npm run typecheck`
-* **Linting:** `npm run lint` (or `npm run lint:fix`)
-* **Formatting:** `npm run format:check` (or `npm run format`)
-* **Unit Tests:** `npm run test:unit`
-* **Integration Tests:** `npm run test:integration`
-* **Security & Poisoning Tests:** `npm run test:security`
-* **Full Test Suite:** `npm test`
-* **Test Coverage:** `npm run test:coverage`
+
+- **Typecheck:** `npm run typecheck`
+- **Linting:** `npm run lint` (or `npm run lint:fix`)
+- **Formatting:** `npm run format:check` (or `npm run format`)
+- **Unit Tests:** `npm run test:unit`
+- **Integration Tests:** `npm run test:integration`
+- **Security & Poisoning Tests:** `npm run test:security`
+- **Full Test Suite:** `npm test`
+- **Test Coverage:** `npm run test:coverage`
 
 ---
 
@@ -71,14 +73,14 @@ Individual commands:
 
 All outside contributors must sign the [CoMemor Individual Contributor License Agreement (CLA)](CLA.md) before any pull request can be merged. (The repository owner `PrasannaSaiS` and automated maintenance bots `dependabot[bot]` and `github-actions[bot]` are allowlisted.)
 
-* **How to sign:** When you open a pull request, our CLA bot posts a prompt. Review [CLA.md](CLA.md) and comment the exact phrase below on the pull request:
+- **How to sign:** When you open a pull request, our CLA bot posts a prompt. Review [CLA.md](CLA.md) and comment the exact phrase below on the pull request:
   ```text
   I have read the CLA Document and I hereby sign the CLA
   ```
   If you already signed and the check needs to be re-run, comment `recheck`.
-* **One time per version:** Signing is required **once per CLA version** (currently Version `1.0`). Subsequent pull requests under the same version are recognized automatically.
-* **Merge requirement:** Unsigned pull requests fail the required CLA status check and **cannot be merged**.
-* **Employer & university IP policies:** If you are employed or a student/researcher, check your employer's or university's intellectual property policy before contributing, and obtain any required employer approval before submitting code.
+- **One time per version:** Signing is required **once per CLA version** (currently Version `1.0`). Subsequent pull requests under the same version are recognized automatically.
+- **Merge requirement:** Unsigned pull requests fail the required CLA status check and **cannot be merged**.
+- **Employer & university IP policies:** If you are employed or a student/researcher, check your employer's or university's intellectual property policy before contributing, and obtain any required employer approval before submitting code.
 
 See the [CLA FAQ](#cla-faq) below for common questions.
 

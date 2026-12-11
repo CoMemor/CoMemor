@@ -27,13 +27,13 @@ The spec still supports stdio transport as a first-class, officially-maintained 
 
 CoMemor is a **local, single-developer (or single-team) tool** run as a subprocess of a local MCP host. Evaluating each 2026-07-28 change:
 
-| 2026-07-28 change | Impact on this project |
-|---|---|
-| Stateless protocol core | No impact — stdio sessions are already single-client, single-process. The stateless framing is transport-agnostic. |
-| Header-based routing | Not needed — no reverse proxies, no multi-client routing. |
-| Multi round-trip requests | Compatible with stdio — the SDK handles this transparently. |
+| 2026-07-28 change                      | Impact on this project                                                                                                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Stateless protocol core                | No impact — stdio sessions are already single-client, single-process. The stateless framing is transport-agnostic.                                                                         |
+| Header-based routing                   | Not needed — no reverse proxies, no multi-client routing.                                                                                                                                  |
+| Multi round-trip requests              | Compatible with stdio — the SDK handles this transparently.                                                                                                                                |
 | Authorization hardening (issuer, CIMD) | **Out of scope for local tool.** Auth hardening targets hosted, network-accessible servers. Our trust boundary is OS process isolation. Document as future work if ever exposed over HTTP. |
-| Cacheable list results | SDK-transparent — no transport change required. |
+| Cacheable list results                 | SDK-transparent — no transport change required.                                                                                                                                            |
 
 Additionally:
 

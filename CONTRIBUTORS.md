@@ -11,5 +11,6 @@ If you are a contributor (or a past contributor signing the [CoMemor Individual 
 ## Contributors
 
 <!-- Past and new contributors: add your name and GitHub handle in alphabetical order via PR. -->
+
 - **Aditya Mahajan** ([@Aditya8369](https://github.com/Aditya8369))
 - **Monica A** ([@monica-a-git](https://github.com/monica-a-git))
