@@ -86,6 +86,7 @@ export function checkRecordStaleness(
   currentNormalizerVersion: number,
   now: Date = new Date(),
   summary?: VerificationSummary | null,
+  precomputedLockfileHashes?: Record<string, string>,
 ): { isStale: boolean; staleReasons: string[] } {
   const staleReasons: string[] = [];
 
@@ -96,8 +97,10 @@ export function checkRecordStaleness(
     );
   }
 
-  // 2. Lockfile hash drift
-  const currentHashes = getLockfileHashes(workspaceRoot);
+  // 2. Lockfile hash drift — callers evaluating many records (e.g. find_fix)
+  // may pass a single precomputed snapshot to avoid re-reading and re-hashing
+  // every lockfile once per record.
+  const currentHashes = precomputedLockfileHashes ?? getLockfileHashes(workspaceRoot);
   for (const [lockfile, recordedHash] of Object.entries(record.environment.lockfileHashes)) {
     const currentHash = currentHashes[lockfile];
     if (!currentHash) {

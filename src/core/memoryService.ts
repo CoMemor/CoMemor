@@ -45,7 +45,7 @@ import {
   calculateTrigramSimilarity,
   computeRecordAge,
 } from './match.js';
-import { checkRecordStaleness } from './staleness.js';
+import { checkRecordStaleness, getLockfileHashes } from './staleness.js';
 import { detectPoisoningInRecord } from './poisonDetector.js';
 import { CommandPolicyEngine } from '../policy/commandPolicy.js';
 import { createMemoryLogger, type MemoryLogger } from './logger.js';
@@ -449,6 +449,15 @@ export class MemoryService {
 
     const commandFamily = extractCommandFamily(redactedCommand);
 
+    // Per-query I/O hoisting: the verification event log and workspace lockfile
+    // hashes are invariant across every candidate evaluated in this call.
+    // Loading them once avoids O(candidates) full-file reads and lockfile
+    // re-hashing on the retrieval hot path.
+    const verificationEvents = this.verificationEventStore.readAllSync();
+    let cachedLockfileHashes: Record<string, string> | null = null;
+    const currentLockfileHashes = (): Record<string, string> =>
+      (cachedLockfileHashes ??= getLockfileHashes(this.workspaceRoot));
+
     // 2. Normalize query error
     const normalizedOutput = normalizeOutput(redactedOutput);
 
@@ -468,7 +477,8 @@ export class MemoryService {
 
     if (exactRecord) {
       seenIds.add(exactRecord.id);
-      const verificationSummary = this.verificationEventStore.getSummary(
+      const verificationSummary = computeSummary(
+        verificationEvents,
         exactRecord.id,
         this.repositoryId,
       );
@@ -480,6 +490,7 @@ export class MemoryService {
         CURRENT_NORMALIZER_VERSION,
         new Date(),
         verificationSummary,
+        currentLockfileHashes(),
       );
       const exactSignals = extractDiagnosticSignals(normalizedOutput);
       const explanation: RetrievalExplanation = {
@@ -544,7 +555,8 @@ export class MemoryService {
 
         if (similarity >= input.threshold) {
           seenIds.add(candidate.id);
-          const candidateSummary = this.verificationEventStore.getSummary(
+          const candidateSummary = computeSummary(
+            verificationEvents,
             candidate.id,
             this.repositoryId,
           );
@@ -555,6 +567,7 @@ export class MemoryService {
             CURRENT_NORMALIZER_VERSION,
             new Date(),
             candidateSummary,
+            currentLockfileHashes(),
           );
           const envelope = this.buildSanitizationEnvelope(candidate, trustScore);
           const explanation: RetrievalExplanation = {

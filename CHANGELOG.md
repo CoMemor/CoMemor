@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **`find_fix` per-candidate I/O amplification (`src/core/memoryService.ts`, `src/core/staleness.ts`):** Every exact and fuzzy candidate previously triggered a full `verification-events.jsonl` read/parse (`VerificationEventStore.getSummary` → `readAllSync`) and a complete workspace lockfile re-hash (`checkRecordStaleness` → `getLockfileHashes`, up to a dozen files including multi-MB lockfiles). A single `find_fix` call could therefore perform dozens of redundant file reads and hashing passes. The verification event log is now read once per query and summaries are computed in memory via `computeSummary`, and `checkRecordStaleness` accepts an optional precomputed lockfile-hash snapshot so lockfiles are hashed at most once per query.
+
+---
+
 ## [1.1.5] - 2026-12-07
 
 ### Added & Fixed
