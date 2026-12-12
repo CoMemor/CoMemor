@@ -381,4 +381,50 @@ describe('Dashboard Process Isolation & Security Invariants', () => {
     expect(fs.readFileSync(eventsPath, 'utf8')).toBe(beforeContent);
     storage.close();
   });
+
+  it('prevents duplicate approval resolution across concurrent BridgeStorage instances', async () => {
+    const pendingPath = path.join(memoryDir, 'approvals-pending.jsonl');
+    fs.writeFileSync(
+      pendingPath,
+      JSON.stringify({
+        approvalId: 'appr_concurrent_1',
+        createdAt: new Date().toISOString(),
+        requestedCommand: 'npm test',
+        recordId: 'rec_1',
+        risk: { level: 'low', reasons: ['Safe test runner'] },
+        reason: 'Concurrency check',
+        status: 'pending',
+      }) + '\n',
+      'utf8',
+    );
+
+    const storageA = new BridgeStorage(memoryDir);
+    const storageB = new BridgeStorage(memoryDir);
+    try {
+      expect(storageA.resolveApproval('appr_missing', 'approve')).toEqual({
+        success: false,
+        status: 'not_found',
+      });
+
+      const [resA, resB] = await Promise.all([
+        Promise.resolve().then(() => storageA.resolveApproval('appr_concurrent_1', 'approve')),
+        Promise.resolve().then(() => storageB.resolveApproval('appr_concurrent_1', 'deny')),
+      ]);
+
+      const successes = [resA, resB].filter((r) => r.success);
+      const conflicts = [resA, resB].filter((r) => !r.success && r.status === 'already_resolved');
+      expect(successes).toHaveLength(1);
+      expect(conflicts).toHaveLength(1);
+
+      const resolvedLines = fs
+        .readFileSync(path.join(memoryDir, 'approvals-resolved.jsonl'), 'utf8')
+        .trim()
+        .split('\n')
+        .filter((l) => l.length > 0);
+      expect(resolvedLines).toHaveLength(1);
+    } finally {
+      storageA.close();
+      storageB.close();
+    }
+  });
 });

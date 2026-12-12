@@ -11,7 +11,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildServer } from '../../dashboard/bridge/src/index.js';
+import {
+  buildServer,
+  listenWithFallback,
+  parsePaginationInt,
+} from '../../dashboard/bridge/src/index.js';
 
 describe('Dashboard Bridge Static Asset Serving & SPA Routing', () => {
   let tmpDir: string;
@@ -110,4 +114,173 @@ describe('Dashboard Bridge Static Asset Serving & SPA Routing', () => {
       storage.close();
     }
   }, 15000);
+
+  it('listenWithFallback skips EADDRINUSE and win32 non-privileged EACCES ports when autoPort is enabled', async () => {
+    const attempts: number[] = [];
+    const fakeFastify = {
+      listen: ({ port }: { port: number; host: string }) => {
+        attempts.push(port);
+        if (port === 4321) {
+          return Promise.reject(Object.assign(new Error('in use'), { code: 'EADDRINUSE' }));
+        }
+        if (port === 4322) {
+          return Promise.reject(Object.assign(new Error('excluded port'), { code: 'EACCES' }));
+        }
+        return Promise.resolve(`http://127.0.0.1:${String(port)}`);
+      },
+      server: {
+        address: () => ({ port: 4323, address: '127.0.0.1', family: 'IPv4' }),
+      },
+    } as unknown as ReturnType<typeof buildServer>['fastify'];
+
+    const result = await listenWithFallback(fakeFastify, '127.0.0.1', 4321, true, 'win32');
+    expect(attempts).toEqual([4321, 4322, 4323]);
+    expect(result).toEqual({ address: 'http://127.0.0.1:4323', port: 4323 });
+  });
+
+  it('listenWithFallback rethrows EACCES on non-Windows platforms, privileged ports, and ephemeral port 0', async () => {
+    const linuxAttempts: number[] = [];
+    const linuxFastify = {
+      listen: ({ port }: { port: number; host: string }) => {
+        linuxAttempts.push(port);
+        return Promise.reject(Object.assign(new Error('permission denied'), { code: 'EACCES' }));
+      },
+      server: { address: () => null },
+    } as unknown as ReturnType<typeof buildServer>['fastify'];
+
+    await expect(
+      listenWithFallback(linuxFastify, '127.0.0.1', 4321, true, 'linux'),
+    ).rejects.toThrow('permission denied');
+    expect(linuxAttempts).toEqual([4321]);
+
+    const privAttempts: number[] = [];
+    const privFastify = {
+      listen: ({ port }: { port: number; host: string }) => {
+        privAttempts.push(port);
+        return Promise.reject(Object.assign(new Error('privileged port'), { code: 'EACCES' }));
+      },
+      server: { address: () => null },
+    } as unknown as ReturnType<typeof buildServer>['fastify'];
+
+    await expect(listenWithFallback(privFastify, '127.0.0.1', 80, true, 'win32')).rejects.toThrow(
+      'privileged port',
+    );
+    expect(privAttempts).toEqual([80]);
+
+    const ephemeralFastify = {
+      listen: ({ port }: { port: number; host: string }) => {
+        if (port === 0) {
+          return Promise.reject(Object.assign(new Error('socket blocked'), { code: 'EACCES' }));
+        }
+        return Promise.reject(Object.assign(new Error('in use'), { code: 'EADDRINUSE' }));
+      },
+      server: { address: () => null },
+    } as unknown as ReturnType<typeof buildServer>['fastify'];
+
+    await expect(
+      listenWithFallback(ephemeralFastify, '127.0.0.1', 4321, true, 'win32'),
+    ).rejects.toThrow('socket blocked');
+  });
+
+  it('listenWithFallback rethrows EACCES when autoPort is disabled', async () => {
+    const fakeFastify = {
+      listen: () =>
+        Promise.reject(Object.assign(new Error('permission denied'), { code: 'EACCES' })),
+      server: { address: () => null },
+    } as unknown as ReturnType<typeof buildServer>['fastify'];
+
+    await expect(
+      listenWithFallback(fakeFastify, '127.0.0.1', 4321, false, 'win32'),
+    ).rejects.toThrow('permission denied');
+  });
+
+  it('strictly validates /api/records pagination params (malformed, negative, decimal, out-of-range)', async () => {
+    expect(parsePaginationInt('12abc', 100, 1, 500, 'limit').ok).toBe(false);
+    expect(parsePaginationInt('1.5', 100, 1, 500, 'limit').ok).toBe(false);
+    expect(parsePaginationInt('-5', 100, 1, 500, 'limit').ok).toBe(false);
+    expect(parsePaginationInt('0', 100, 1, 500, 'limit').ok).toBe(false);
+    expect(parsePaginationInt('501', 100, 1, 500, 'limit').ok).toBe(false);
+    expect(parsePaginationInt('1', 100, 1, 500, 'limit')).toEqual({ ok: true, value: 1 });
+    expect(parsePaginationInt('500', 100, 1, 500, 'limit')).toEqual({ ok: true, value: 500 });
+
+    const { fastify, storage } = buildServer(memoryDir);
+    try {
+      const invalidUrls = [
+        '/api/records?limit=12abc',
+        '/api/records?limit=1.5',
+        '/api/records?limit=-5',
+        '/api/records?limit=0',
+        '/api/records?limit=501',
+        '/api/records?offset=-1',
+        '/api/records?offset=1.2',
+        '/api/records?offset=10abc',
+        '/api/records?offset=100001',
+      ];
+      for (const url of invalidUrls) {
+        const res = await fastify.inject({ method: 'GET', url });
+        expect(res.statusCode, `Expected 400 for ${url}`).toBe(400);
+      }
+
+      const validRes = await fastify.inject({
+        method: 'GET',
+        url: '/api/records?limit=50&offset=0',
+      });
+      expect(validRes.statusCode).toBe(200);
+    } finally {
+      await fastify.close();
+      storage.close();
+    }
+  });
+
+  it('resolves approvals atomically under concurrent requests and rejects unknown or duplicate IDs', async () => {
+    fs.writeFileSync(
+      path.join(memoryDir, 'approvals-pending.jsonl'),
+      JSON.stringify({
+        approvalId: 'appr_http_1',
+        createdAt: new Date().toISOString(),
+        requestedCommand: 'npm test',
+        recordId: null,
+        risk: { level: 'low', reasons: ['ok'] },
+        reason: 'HTTP approval test',
+        status: 'pending',
+      }) + '\n',
+      'utf8',
+    );
+
+    const { fastify, storage } = buildServer(memoryDir);
+    try {
+      const missingApprovalRes = await fastify.inject({
+        method: 'POST',
+        url: '/api/approvals/appr_does_not_exist/decision',
+        payload: { decision: 'approve' },
+      });
+      expect(missingApprovalRes.statusCode).toBe(404);
+
+      const [resA, resB] = await Promise.all([
+        fastify.inject({
+          method: 'POST',
+          url: '/api/approvals/appr_http_1/decision',
+          payload: { decision: 'approve', operatorNotes: 'first' },
+        }),
+        fastify.inject({
+          method: 'POST',
+          url: '/api/approvals/appr_http_1/decision',
+          payload: { decision: 'deny', operatorNotes: 'second' },
+        }),
+      ]);
+
+      const statuses = [resA.statusCode, resB.statusCode].sort((a, b) => a - b);
+      expect(statuses).toEqual([200, 409]);
+
+      const resolvedLines = fs
+        .readFileSync(path.join(memoryDir, 'approvals-resolved.jsonl'), 'utf8')
+        .trim()
+        .split('\n')
+        .filter((l) => l.length > 0);
+      expect(resolvedLines).toHaveLength(1);
+    } finally {
+      await fastify.close();
+      storage.close();
+    }
+  });
 });

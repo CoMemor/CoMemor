@@ -99,6 +99,41 @@ function readBridgeVersion(): string {
   return '1.1.5';
 }
 
+const STRICT_INT_RE = /^-?\d+$/;
+
+export type PaginationParseResult = { ok: true; value: number } | { ok: false; error: string };
+
+/**
+ * Strictly parses an integer query parameter before applying [min, max] limits.
+ * Rejects partially numeric strings (e.g. "12abc"), decimals ("1.5"), negatives, and out-of-range inputs.
+ */
+export function parsePaginationInt(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+  name: string,
+): PaginationParseResult {
+  if (raw === undefined || raw.trim() === '') {
+    return { ok: true, value: fallback };
+  }
+  const trimmed = raw.trim();
+  if (!STRICT_INT_RE.test(trimmed)) {
+    return {
+      ok: false,
+      error: `Invalid '${name}': expected an integer between ${String(min)} and ${String(max)}.`,
+    };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    return {
+      ok: false,
+      error: `Invalid '${name}': expected an integer between ${String(min)} and ${String(max)}.`,
+    };
+  }
+  return { ok: true, value: parsed };
+}
+
 export function buildServer(customMemoryDir?: string) {
   const memoryDir = findMemoryDir(customMemoryDir);
   const logFilePath = path.join(memoryDir, 'logs.jsonl');
@@ -176,7 +211,7 @@ export function buildServer(customMemoryDir?: string) {
   });
 
   // 2. Records list with filtering
-  fastify.get('/api/records', async (request) => {
+  fastify.get('/api/records', async (request, reply) => {
     const query = request.query as {
       repositoryId?: string;
       commandFamily?: string;
@@ -186,13 +221,22 @@ export function buildServer(customMemoryDir?: string) {
       offset?: string;
     };
 
+    const limitRes = parsePaginationInt(query.limit, 100, 1, 500, 'limit');
+    if (!limitRes.ok) {
+      return reply.status(400).send({ error: limitRes.error });
+    }
+    const offsetRes = parsePaginationInt(query.offset, 0, 0, 100_000, 'offset');
+    if (!offsetRes.ok) {
+      return reply.status(400).send({ error: offsetRes.error });
+    }
+
     return storage.getRecords({
       repositoryId: query.repositoryId,
       commandFamily: query.commandFamily,
       isQuarantined: query.isQuarantined !== undefined ? query.isQuarantined === 'true' : undefined,
       query: query.query,
-      limit: query.limit ? parseInt(query.limit, 10) : 100,
-      offset: query.offset ? parseInt(query.offset, 10) : 0,
+      limit: limitRes.value,
+      offset: offsetRes.value,
     });
   });
 
@@ -238,7 +282,7 @@ export function buildServer(customMemoryDir?: string) {
   fastify.post('/api/approvals/:id/decision', async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = request.body as
-      { decision?: 'approve' | 'deny'; operatorNotes?: string } | undefined;
+      { decision?: 'approve' | 'deny'; operatorNotes?: unknown } | undefined;
 
     if (!body || !body.decision || (body.decision !== 'approve' && body.decision !== 'deny')) {
       return reply
@@ -246,7 +290,18 @@ export function buildServer(customMemoryDir?: string) {
         .send({ error: "Invalid body: 'decision' must be 'approve' or 'deny'" });
     }
 
-    const result = storage.resolveApproval(id, body.decision, body.operatorNotes);
+    const notes =
+      typeof body.operatorNotes === 'string' ? body.operatorNotes.slice(0, 4096) : undefined;
+    const result = storage.resolveApproval(id, body.decision, notes);
+    if (!result.success) {
+      if (result.status === 'already_resolved') {
+        return reply
+          .status(409)
+          .send({ error: 'Approval has already been resolved', approvalId: id });
+      }
+      return reply.status(404).send({ error: 'Pending approval not found', approvalId: id });
+    }
+
     return {
       success: true,
       approvalId: id,
@@ -449,11 +504,43 @@ function isMainModule(): boolean {
   }
 }
 
-async function listenWithFallback(
+/**
+ * Determines whether a Fastify listen error represents a retryable port conflict.
+ *
+ * Intended behavior:
+ * - `EADDRINUSE` is treated as a retryable port conflict on all platforms when `autoPort` is enabled
+ *   (except for ephemeral `candidatePort === 0`, which indicates no port could be bound).
+ * - `EACCES` is treated as a retryable port conflict ONLY on Windows (`win32`) for non-privileged
+ *   candidate ports (`candidatePort >= 1024`), because Windows Hyper-V / WSL2 / WinNAT excluded
+ *   port ranges reject bind attempts with `EACCES` instead of `EADDRINUSE`.
+ * - On non-Windows platforms, on privileged ports (`< 1024`), or on ephemeral fallback (`port === 0`),
+ *   `EACCES` indicates a genuine permission or socket-binding failure and is rethrown immediately.
+ */
+export function isRetryablePortError(
+  err: unknown,
+  candidatePort: number,
+  autoPort: boolean,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (!autoPort || candidatePort === 0) {
+    return false;
+  }
+  const code = (err as { code?: string } | null)?.code;
+  if (code === 'EADDRINUSE') {
+    return true;
+  }
+  if (code === 'EACCES') {
+    return platform === 'win32' && candidatePort >= 1024;
+  }
+  return false;
+}
+
+export async function listenWithFallback(
   fastify: ReturnType<typeof buildServer>['fastify'],
   host: string,
   preferredPort: number,
   autoPort: boolean,
+  platform: NodeJS.Platform = process.platform,
 ): Promise<{ address: string; port: number }> {
   const candidates: number[] = [preferredPort];
   if (autoPort) {
@@ -474,8 +561,7 @@ async function listenWithFallback(
       return { address, port: actualPort };
     } catch (err: unknown) {
       lastErr = err;
-      const code = (err as { code?: string } | null)?.code;
-      if (code === 'EADDRINUSE' && autoPort) {
+      if (isRetryablePortError(err, candidatePort, autoPort, platform)) {
         continue;
       }
       throw err;

@@ -54,6 +54,10 @@ export interface ResolvedApproval {
   resolvedAt: string;
 }
 
+export type ResolveApprovalResult =
+  | { success: true; status: 'resolved'; resolvedAt: string }
+  | { success: false; status: 'not_found' | 'already_resolved' };
+
 interface VerificationEventRaw {
   attemptId?: string;
   recordId?: string;
@@ -488,7 +492,10 @@ export class BridgeStorage {
     }, null);
   }
 
-  getPendingApprovals(): PendingApproval[] {
+  private readApprovalState(): {
+    resolvedIds: Set<string>;
+    pendingEntries: PendingApproval[];
+  } {
     const pendingPath = path.join(this.memoryDir, 'approvals-pending.jsonl');
     const resolvedPath = path.join(this.memoryDir, 'approvals-resolved.jsonl');
 
@@ -498,51 +505,116 @@ export class BridgeStorage {
       for (const line of resolvedContent.split('\n')) {
         if (!line.trim()) continue;
         try {
-          const item = JSON.parse(line);
-          if (item.approvalId) resolvedIds.add(item.approvalId);
+          const item = JSON.parse(line) as { approvalId?: unknown };
+          if (typeof item.approvalId === 'string' && item.approvalId.length > 0) {
+            resolvedIds.add(item.approvalId);
+          }
         } catch {}
       }
     }
 
-    if (!fs.existsSync(pendingPath)) return [];
-
-    const results: PendingApproval[] = [];
-    const pendingContent = fs.readFileSync(pendingPath, 'utf8');
-    for (const line of pendingContent.split('\n')) {
-      if (!line.trim()) continue;
-      try {
-        const raw = JSON.parse(line) as Omit<PendingApproval, 'risk'> & {
-          risk?: string | { level?: string; reasons?: string[] };
-        };
-        if (raw.approvalId && !resolvedIds.has(raw.approvalId)) {
-          results.push({
-            ...raw,
-            risk: normalizePendingRisk(raw.risk),
-          });
-        }
-      } catch {}
+    const pendingEntries: PendingApproval[] = [];
+    if (fs.existsSync(pendingPath)) {
+      const pendingContent = fs.readFileSync(pendingPath, 'utf8');
+      for (const line of pendingContent.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const raw = JSON.parse(line) as Omit<PendingApproval, 'risk'> & {
+            risk?: string | { level?: string; reasons?: string[] };
+          };
+          if (typeof raw.approvalId === 'string' && raw.approvalId.length > 0) {
+            pendingEntries.push({
+              ...raw,
+              risk: normalizePendingRisk(raw.risk),
+            });
+          }
+        } catch {}
+      }
     }
 
-    return results;
+    return { resolvedIds, pendingEntries };
+  }
+
+  private withApprovalLock<T>(fn: () => T): T {
+    if (!fs.existsSync(this.memoryDir)) {
+      fs.mkdirSync(this.memoryDir, { recursive: true });
+    }
+    const lockPath = path.join(this.memoryDir, '.approvals.lock');
+    const staleMs = 10_000;
+    const maxAttempts = 100;
+    const sleepBuf = new Int32Array(new SharedArrayBuffer(4));
+
+    let acquired = false;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const fd = fs.openSync(lockPath, 'wx');
+        fs.closeSync(fd);
+        acquired = true;
+        break;
+      } catch (err: unknown) {
+        const code = (err as { code?: string } | null)?.code;
+        if (code !== 'EEXIST') throw err;
+        try {
+          const stat = fs.statSync(lockPath);
+          if (Date.now() - stat.mtimeMs > staleMs) {
+            fs.unlinkSync(lockPath);
+            continue;
+          }
+        } catch {
+          continue;
+        }
+        Atomics.wait(sleepBuf, 0, 0, 10);
+      }
+    }
+
+    if (!acquired) {
+      throw new Error('Timed out waiting for approval resolution lock');
+    }
+
+    try {
+      return fn();
+    } finally {
+      try {
+        fs.unlinkSync(lockPath);
+      } catch {
+        // Ignore cleanup race if lock was already removed
+      }
+    }
+  }
+
+  getPendingApprovals(): PendingApproval[] {
+    const { resolvedIds, pendingEntries } = this.readApprovalState();
+    return pendingEntries.filter((entry) => !resolvedIds.has(entry.approvalId));
   }
 
   resolveApproval(
     approvalId: string,
     decision: 'approve' | 'deny',
     operatorNotes?: string,
-  ): { success: boolean; resolvedAt: string } {
-    const resolvedPath = path.join(this.memoryDir, 'approvals-resolved.jsonl');
-    const pending = this.getPendingApprovals().find((a) => a.approvalId === approvalId);
+  ): ResolveApprovalResult {
+    return this.withApprovalLock(() => {
+      const resolvedPath = path.join(this.memoryDir, 'approvals-resolved.jsonl');
+      const { resolvedIds, pendingEntries } = this.readApprovalState();
 
-    const record: ResolvedApproval = {
-      approvalId,
-      command: pending?.requestedCommand,
-      decision,
-      operatorNotes: operatorNotes ?? '',
-      resolvedAt: new Date().toISOString(),
-    };
+      if (resolvedIds.has(approvalId)) {
+        return { success: false, status: 'already_resolved' };
+      }
 
-    fs.appendFileSync(resolvedPath, JSON.stringify(record) + '\n', 'utf8');
-    return { success: true, resolvedAt: record.resolvedAt };
+      const pending = pendingEntries.find((a) => a.approvalId === approvalId);
+      if (!pending) {
+        return { success: false, status: 'not_found' };
+      }
+
+      const record: ResolvedApproval = {
+        approvalId,
+        command: pending.requestedCommand,
+        decision,
+        operatorNotes: operatorNotes ?? '',
+        resolvedAt: new Date().toISOString(),
+      };
+
+      fs.appendFileSync(resolvedPath, JSON.stringify(record) + '\n', 'utf8');
+      return { success: true, status: 'resolved', resolvedAt: record.resolvedAt };
+    });
   }
 }
