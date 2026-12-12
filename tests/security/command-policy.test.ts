@@ -495,14 +495,16 @@ describe('CommandPolicyEngine — secret redaction in outputs', () => {
 });
 
 describe('CommandPolicyEngine — stale lockfile detection', () => {
-  it('getLockfileHashes returns sha256 for present lockfiles', async () => {
+  it('getLockfileHashes returns sha256 hex digests for present lockfiles', async () => {
     const tmpDir = makeTmpDir();
     try {
       // Write a fake package-lock.json
       fs.writeFileSync(path.join(tmpDir, 'package-lock.json'), '{"lockfileVersion":3}', 'utf8');
       const { getLockfileHashes } = await import('../../src/core/staleness.js');
       const hashes = getLockfileHashes(tmpDir);
-      expect(hashes['package-lock.json']).toMatch(/^sha256:[a-f0-9]{64}$/);
+      // Canonical format matches what recordFailure persists in
+      // MemoryRecord.environment.lockfileHashes (raw SHA-256 hex, per types.ts).
+      expect(hashes['package-lock.json']).toMatch(/^[a-f0-9]{64}$/);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

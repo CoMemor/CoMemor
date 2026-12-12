@@ -7,44 +7,22 @@
  * Phase 4 implementation.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { createHash } from 'node:crypto';
 import type { MemoryRecord, VerificationSummary } from '../types.js';
+import { getLockfileHashes } from './environment.js';
 
-const KNOWN_LOCKFILES = [
-  'package-lock.json',
-  'pnpm-lock.yaml',
-  'yarn.lock',
-  'bun.lock',
-  'bun.lockb',
-  'deno.lock',
-  'Cargo.lock',
-  'poetry.lock',
-  'requirements.txt',
-  'go.sum',
-];
+// Single canonical implementation lives in environment.ts so the hashes written
+// into MemoryRecord.environment.lockfileHashes at record time are byte-identical
+// to the hashes computed here at retrieval time. Re-exported for existing callers.
+export { getLockfileHashes };
 
 /**
- * Computes SHA-256 hashes for all lockfiles present in the workspace.
+ * Normalizes a stored or freshly computed lockfile hash for comparison.
+ * Records written before the producers were unified may carry either a raw
+ * SHA-256 hex digest or an explicit `sha256:`-prefixed digest; both refer to
+ * the same content hash.
  */
-export function getLockfileHashes(workspaceRoot: string): Record<string, string> {
-  const hashes: Record<string, string> = {};
-
-  for (const filename of KNOWN_LOCKFILES) {
-    const fullPath = path.join(workspaceRoot, filename);
-    if (fs.existsSync(fullPath)) {
-      try {
-        const content = fs.readFileSync(fullPath);
-        const hash = createHash('sha256').update(content).digest('hex');
-        hashes[filename] = `sha256:${hash}`;
-      } catch {
-        // Skip unreadable files
-      }
-    }
-  }
-
-  return hashes;
+function normalizeLockfileHash(hash: string): string {
+  return hash.startsWith('sha256:') ? hash.slice('sha256:'.length) : hash;
 }
 
 /**
@@ -102,7 +80,7 @@ export function checkRecordStaleness(
     const currentHash = currentHashes[lockfile];
     if (!currentHash) {
       staleReasons.push(`Lockfile ${lockfile} no longer exists in workspace`);
-    } else if (currentHash !== recordedHash) {
+    } else if (normalizeLockfileHash(currentHash) !== normalizeLockfileHash(recordedHash)) {
       staleReasons.push(`Lockfile ${lockfile} has changed since record was created`);
     }
   }
