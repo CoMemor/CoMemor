@@ -162,6 +162,30 @@ describe('Adversarial Secret Redaction Test Suite', () => {
       isSecret: true,
       expectedRedacted: true,
     },
+    {
+      category: 'extended_provider',
+      name: 'npm automation token',
+      input: '//registry.npmjs.org/:_authToken=' + 'npm_' + 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789',
+      isSecret: true,
+      expectedRedacted: true,
+    },
+    {
+      category: 'extended_provider',
+      name: 'GitLab Personal Access Token',
+      input: 'remote: HTTP Basic: ' + 'glpat-' + 'AbCdEf1234567890GhIj',
+      isSecret: true,
+      expectedRedacted: true,
+    },
+    {
+      category: 'extended_provider',
+      name: 'Stripe Secret Key',
+      input:
+        'StripeAuthenticationError: Invalid API Key provided: ' +
+        'sk_live_' +
+        '1234567890AbCdEfGhIj',
+      isSecret: true,
+      expectedRedacted: true,
+    },
 
     // 4. Adversarial: Interleaved whitespace
     {

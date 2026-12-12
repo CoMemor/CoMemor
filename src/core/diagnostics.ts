@@ -67,12 +67,18 @@ const NODE_ERR_RE = /\b(?:ERR_[A-Z_]{3,}|E[A-Z]{3,})\b/g;
 /** Errno codes via code = X, (code: X): */
 const CODE_KV_RE = /code[=:\s]+['"]?([A-Z_]{3,})['"]?/g;
 
+/** Rust compiler error codes: error[E0308], E0425 … */
+const RUST_ERR_RE = /\bE\d{4}\b/g;
+
+/** SQLite error codes: SQLITE_BUSY, SQLITE_CONSTRAINT … */
+const SQLITE_ERR_RE = /\bSQLITE_[A-Z_]{3,}\b/g;
+
 /** Exception class names: TypeError, ReferenceError, ModuleNotFoundError, ImportError … */
 const EXCEPTION_RE = /\b[A-Z][a-zA-Z]*(?:Error|Exception|Warning|Fault|Panic)\b/g;
 
 /** File paths (Windows or POSIX) ending with a known code extension */
 const FILE_PATH_RE =
-  /(?:[./\\][\w./\\-]*\.(?:ts|tsx|js|jsx|mjs|cjs|py|rs|go|java|kt|rb|sh|toml|json|yaml|yml|lock|txt))/gi;
+  /(?:[./\\][\w./\\-]*\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte|py|rs|go|java|kt|rb|sh|css|scss|sql|toml|json|yaml|yml|lock|txt))/gi;
 
 /** Package names with version constraints: lodash@4.17, some-pkg@^2 */
 const PKG_VERSION_RE = /\b([\w-]{2,}@[\^~>=<]?\d[\w.,-]*)/g;
@@ -110,6 +116,8 @@ export function extractDiagnosticSignals(normalizedOutput: string): DiagnosticSi
   const errorCodes: string[] = dedup([
     ...(text.match(TS_ERROR_RE) ?? []).map((s) => s.toUpperCase()),
     ...(text.match(NODE_ERR_RE) ?? []),
+    ...(text.match(RUST_ERR_RE) ?? []),
+    ...(text.match(SQLITE_ERR_RE) ?? []),
     ...extractCaptureGroups(text, CODE_KV_RE, 1),
   ]);
 

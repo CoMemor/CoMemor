@@ -43,6 +43,18 @@ describe('extractDiagnosticSignals', () => {
     expect(signals.errorCodes).toContain('EADDRINUSE');
   });
 
+  it('extracts Rust compiler and SQLite error codes', () => {
+    const rustLog = `error[E0308]: mismatched types\n --> src/main.rs:14:9`;
+    const rustSignals = extractDiagnosticSignals(rustLog);
+    expect(rustSignals.errorCodes).toContain('E0308');
+    expect(rustSignals.filePaths).toContain('/main.rs');
+
+    const sqliteLog = `SqliteError: SQLITE_BUSY: database is locked`;
+    const sqliteSignals = extractDiagnosticSignals(sqliteLog);
+    expect(sqliteSignals.errorCodes).toContain('SQLITE_BUSY');
+    expect(sqliteSignals.exceptionNames).toContain('SqliteError');
+  });
+
   it('extracts exception names (TypeError, ReferenceError, ImportError)', () => {
     const log = `
       TypeError: Cannot read properties of undefined (reading 'map')

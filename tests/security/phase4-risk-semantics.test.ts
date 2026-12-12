@@ -47,6 +47,29 @@ describe('CommandPolicyEngine — Phase 4 risk semantics', () => {
     expect(result.risk).toBe('high');
   });
 
+  it('uvx → allowed=true, risk=high (remote package execution)', () => {
+    const result = engine.validateCommand('uvx ruff check .');
+    expect(result.allowed).toBe(true);
+    expect(result.risk).toBe('high');
+    expect(result.riskReasons!.join(' ')).toMatch(/remote|download/i);
+  });
+
+  it('uv sync / uv run → risk=medium, uv lock → risk=low', () => {
+    expect(engine.validateCommand('uv sync').risk).toBe('medium');
+    expect(engine.validateCommand('uv run pytest').risk).toBe('medium');
+    const lockRes = engine.validateCommand('uv lock');
+    expect(lockRes.allowed).toBe(true);
+    expect(lockRes.risk).toBe('low');
+  });
+
+  it('deno run / deno task → risk=medium, deno check → risk=low', () => {
+    expect(engine.validateCommand('deno run main.ts').risk).toBe('medium');
+    expect(engine.validateCommand('deno task test').risk).toBe('medium');
+    const checkRes = engine.validateCommand('deno check main.ts');
+    expect(checkRes.allowed).toBe(true);
+    expect(checkRes.risk).toBe('low');
+  });
+
   it('npm install → risk=medium (lifecycle scripts)', () => {
     const result = engine.validateCommand('npm install');
     expect(result.allowed).toBe(true);

@@ -30,6 +30,7 @@ export type PackageManager =
   | 'cargo'
   | 'go'
   | 'poetry'
+  | 'uv'
   | 'pip'
   | 'unknown'
   | 'ambiguous';
@@ -65,9 +66,12 @@ const LOCKFILE_PM_MAP: Record<string, PackageManager> = {
   'Cargo.lock': 'cargo',
   'go.sum': 'go',
   'poetry.lock': 'poetry',
+  'uv.lock': 'uv',
   'requirements.txt': 'pip',
   'Pipfile.lock': 'pip',
 };
+
+export const KNOWN_LOCKFILES: readonly string[] = Object.keys(LOCKFILE_PM_MAP);
 
 // ─── Command → package manager mapping ───────────────────────────────────────
 
@@ -82,6 +86,8 @@ const COMMAND_PM_MAP: Record<string, PackageManager> = {
   cargo: 'cargo',
   go: 'go',
   poetry: 'poetry',
+  uv: 'uv',
+  uvx: 'uv',
   pip: 'pip',
   pip3: 'pip',
   python: 'pip', // approximation for python-based tools
