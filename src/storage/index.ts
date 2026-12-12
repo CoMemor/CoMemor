@@ -17,7 +17,8 @@
  *          and last_reconciled_at are stored in index_metadata.
  */
 
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
+import type { DatabaseSync as DatabaseSyncType } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -42,14 +43,23 @@ function hashFile(filePath: string): { sha256: string; size: number } | null {
   }
 }
 
+const require = createRequire(import.meta.url);
+
+// Load node:sqlite lazily via createRequire so warningFilter.ts is already installed before
+// Node's ESM static-link phase can emit ExperimentalWarning: SQLite on Node 25+.
+function getDatabaseSync(): typeof DatabaseSyncType {
+  return (require('node:sqlite') as { DatabaseSync: typeof DatabaseSyncType }).DatabaseSync;
+}
+
 export class SqliteIndex {
-  private db: DatabaseSync;
+  private db: DatabaseSyncType;
 
   constructor(dbPath: string) {
     const dir = path.dirname(dbPath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
+    const DatabaseSync = getDatabaseSync();
     this.db = new DatabaseSync(dbPath);
     this.init();
   }

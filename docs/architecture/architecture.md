@@ -233,29 +233,29 @@ sequenceDiagram
 
 ## 7. Key Design Decisions (summary — see ADRs for rationale)
 
-| Decision | Choice | ADR |
-|---|---|---|
-| Transport | stdio JSON-RPC | ADR-001 |
-| Source of truth | Append-only JSONL | ADR-002 |
-| Index | node:sqlite (built-in, no native build) | ADR-003 |
-| Normalization versioning | Integer version embedded in fingerprint | ADR-004 |
-| Redaction strategy | Pattern + entropy (layered) | ADR-005 |
-| Command execution | Disabled in server; host executes under own confirmation | ADR-006 |
-| MCP spec version | SDK 1.x / 2024-11-05 baseline (2026-07-28 tracked) | ADR-007 |
-| Dashboard separation | Separate bundled process on 127.0.0.1, no shared stdio | ADR-008 |
-| Retrieval poisoning | Sanitization envelope + 7 heuristic detectors | ADR-009 |
-| Verification confidence | Append-only `verification-events.jsonl` + Wilson lower bound | ADR-010 |
+| Decision                 | Choice                                                       | ADR     |
+| ------------------------ | ------------------------------------------------------------ | ------- |
+| Transport                | stdio JSON-RPC                                               | ADR-001 |
+| Source of truth          | Append-only JSONL                                            | ADR-002 |
+| Index                    | node:sqlite (built-in, no native build)                      | ADR-003 |
+| Normalization versioning | Integer version embedded in fingerprint                      | ADR-004 |
+| Redaction strategy       | Pattern + entropy (layered)                                  | ADR-005 |
+| Command execution        | Disabled in server; host executes under own confirmation     | ADR-006 |
+| MCP spec version         | SDK 1.x / 2024-11-05 baseline (2026-07-28 tracked)           | ADR-007 |
+| Dashboard separation     | Separate bundled process on 127.0.0.1, no shared stdio       | ADR-008 |
+| Retrieval poisoning      | Sanitization envelope + 7 heuristic detectors                | ADR-009 |
+| Verification confidence  | Append-only `verification-events.jsonl` + Wilson lower bound | ADR-010 |
 
 ---
 
 ## 8. Failure Mode Analysis
 
-| Failure | Detection | Recovery |
-|---|---|---|
-| Malformed JSONL line | Parser preserves `{corruptedLineHash, raw}` + records count in `reconciliation.json` | Repair invalid lines per Operations Guide; rebuild SQLite index |
-| Interrupted JSONL write | Atomic temp→rename; incomplete temp file left | On startup: discard incomplete temp files cleanly |
-| SQLite index corrupt/missing | Startup reconciliation check | Delete `*.db*`, restart — index rebuilt atomically from JSONL |
-| Concurrent writers | `proper-lockfile` advisory lock + serialized write queue | Cross-process locking tested on POSIX and Windows |
-| stdout contamination | ESLint `no-console` rule; warning filter + E2E stdout framing tests | Only JSON-RPC 2.0 frames permitted on `stdout` |
-| Secret in record | Pre-persistence regex + entropy redaction; adversarial tests | Automated redaction runs across all persisted fields |
-| Poisoned record retrieved | 7 detectors quarantine record; XML delimiters warn host agent | Visible in Security Audit view; downgraded/excluded from default retrieval |
+| Failure                      | Detection                                                                            | Recovery                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Malformed JSONL line         | Parser preserves `{corruptedLineHash, raw}` + records count in `reconciliation.json` | Repair invalid lines per Operations Guide; rebuild SQLite index            |
+| Interrupted JSONL write      | Atomic temp→rename; incomplete temp file left                                        | On startup: discard incomplete temp files cleanly                          |
+| SQLite index corrupt/missing | Startup reconciliation check                                                         | Delete `*.db*`, restart — index rebuilt atomically from JSONL              |
+| Concurrent writers           | `proper-lockfile` advisory lock + serialized write queue                             | Cross-process locking tested on POSIX and Windows                          |
+| stdout contamination         | ESLint `no-console` rule; warning filter + E2E stdout framing tests                  | Only JSON-RPC 2.0 frames permitted on `stdout`                             |
+| Secret in record             | Pre-persistence regex + entropy redaction; adversarial tests                         | Automated redaction runs across all persisted fields                       |
+| Poisoned record retrieved    | 7 detectors quarantine record; XML delimiters warn host agent                        | Visible in Security Audit view; downgraded/excluded from default retrieval |

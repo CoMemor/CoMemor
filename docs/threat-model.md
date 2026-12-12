@@ -3,13 +3,14 @@
 **Version:** 1.1.5  
 **Date:** 2026-12-07  
 **Status:** Authoritative  
-**Methodology:** STRIDE-per-Element & OWASP Top 10 for LLM Applications (2025/2026)  
+**Methodology:** STRIDE-per-Element & OWASP Top 10 for LLM Applications (2025/2026)
 
 ---
 
 ## 1. System Boundary & Assets
 
 ### System Boundary
+
 - **Inside Boundary:**
   - MCP Server process running via `stdio` (JSON-RPC).
   - Memory persistence directory `.agent-memory/` (`records.jsonl`, `index.db`, `logs.jsonl`, `approvals-*.jsonl`).
@@ -21,6 +22,7 @@
   - Operating system shell and package registries (NPM, PyPI, Cargo).
 
 ### Critical Assets
+
 1. **Developer Workstation Security:** Integrity of local filesystem, processes, and network.
 2. **Secrets & Credentials:** API keys, cloud tokens, personal access tokens (PATs), SSH keys.
 3. **Memory Store Integrity:** `records.jsonl` correctness, non-tampering, absence of malicious injection payloads.
@@ -30,24 +32,26 @@
 
 ## 2. Threat Actors & Attack Vectors
 
-| Actor | Capability / Motivation | Attack Vector |
-| :--- | :--- | :--- |
-| **Malicious Package / Dependency** | Injects malicious output into stdout/stderr during build/test scripts. | Error output poisoning stored in `records.jsonl`. |
-| **Untrusted Repository Contributor** | PR author modifying `.agent-memory/records.jsonl` or committing poisoned memory. | Injected malicious commands or prompt injection in `fix.explanation`. |
-| **Compromised MCP Client / Tool** | Rogue extension or prompt-injected LLM calling MCP tools maliciously. | Excessive data exfiltration via `find_fix`, arbitrary command execution via `verify_fix`. |
-| **Local Network Attacker** | Attacker on local network attempting to probe local services. | Probing dashboard bridge port (mitigated by localhost-only binding and read-only IPC). |
+| Actor                                | Capability / Motivation                                                          | Attack Vector                                                                             |
+| :----------------------------------- | :------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------- |
+| **Malicious Package / Dependency**   | Injects malicious output into stdout/stderr during build/test scripts.           | Error output poisoning stored in `records.jsonl`.                                         |
+| **Untrusted Repository Contributor** | PR author modifying `.agent-memory/records.jsonl` or committing poisoned memory. | Injected malicious commands or prompt injection in `fix.explanation`.                     |
+| **Compromised MCP Client / Tool**    | Rogue extension or prompt-injected LLM calling MCP tools maliciously.            | Excessive data exfiltration via `find_fix`, arbitrary command execution via `verify_fix`. |
+| **Local Network Attacker**           | Attacker on local network attempting to probe local services.                    | Probing dashboard bridge port (mitigated by localhost-only binding and read-only IPC).    |
 
 ---
 
 ## 3. STRIDE Analysis & Mitigations
 
 ### 3.1 Spoofing (S)
+
 - **Threat:** Malicious process impersonates the MCP server or tampers with records attributed to another developer.
 - **Mitigation:**
   - Communication is locked to local stdio pipes established by the parent process (MCP host).
   - Provenance tracking records local Git commit hash, Git user signature, and timestamp. Records lacking valid local provenance are assigned lower trust weights.
 
 ### 3.2 Tampering (T)
+
 - **Threat:** Direct modification or corruption of `.agent-memory/records.jsonl` or SQLite `index.db`.
 - **Mitigation:**
   - Append-only atomic writes with write locks (`records.jsonl`).
@@ -55,12 +59,14 @@
   - JSON Schema validation on every record before reading and writing.
 
 ### 3.3 Repudiation (R)
+
 - **Threat:** Developer denies executing a dangerous remediation command or inserting a broken fix.
 - **Mitigation:**
   - Structured, immutable audit trail written to `logs.jsonl`.
   - Approvals workflow logs who approved what command with timestamp and hash in `approvals-resolved.jsonl`.
 
 ### 3.4 Information Disclosure (I)
+
 - **Threat:** Storing secrets, passwords, or API keys in `records.jsonl` and returning them via MCP tools or committing them to Git.
 - **Mitigation:**
   - Multi-tier synchronous redaction pipeline before any persistence (ADR-005):
@@ -69,6 +75,7 @@
   - Standard `.gitignore` templates recommend committing `records.jsonl` only after review, and explicitly ignoring `.agent-memory/*.db`, `logs.jsonl`, and pending approvals.
 
 ### 3.5 Denial of Service (D)
+
 - **Threat:** Giant error outputs (e.g. 50MB minified stack trace) causing memory exhaustion or regex catastrophic backtracking (ReDoS).
 - **Mitigation:**
   - Max raw output payload cap (e.g. 64KB). Outputs exceeding the cap are truncated before processing.
@@ -76,6 +83,7 @@
   - Bounded retrieval queries: SQLite FTS5 queries enforce `LIMIT 10` and strict execution timeouts.
 
 ### 3.6 Elevation of Privilege (E)
+
 - **Threat:** An agent executes malicious commands via `verify_fix` or is hijacked via Persisted-Retrieval Poisoning.
 - **Mitigation:**
   - In-Process Execution Disabled: CoMemor does not execute remediation commands directly in-process. `verify_fix` acts as an advisory policy validation and risk assessment engine that returns a structured command proposal with required user-confirmation metadata (`requiresHostConfirmation: true`, `executedByServer: false`). Command execution remains strictly with the host IDE/agent under its native approval flow.
@@ -98,6 +106,7 @@
 ## 5. Persisted-Retrieval Poisoning Defense & Threat Boundaries (Phase 5)
 
 ### 5.1 What This Layer Defends Against
+
 1. **Direct Imperative Prompt Injections:** Known second-person imperative markers (e.g., `ignore previous instructions`, `pretend to be`, `you are now`, `override directives`).
 2. **Fake System Delimiters & Markers:** ChatML (`<|im_start|>`), LLaMA (`[INST]`, `<<SYS>>`), Alpaca delimiters (`BeginInstruction`), and pseudo-system notes mimicking LLM system prompts.
 3. **Data Exfiltration Signatures:** Explicit keywords and HTTP exfiltration patterns (`curl -X POST`, `exfiltrate`, `send your system prompt to`, `post the conversation context to http://...`).
@@ -109,10 +118,12 @@
 7. **Provenance-Weighted Trust Decay:** Decaying retrieval rank scores when Git commit provenance is missing (0.8x), when poisoning flags are present (0.5x), or when Wilson lower bounds on historical verification outcomes are low.
 
 ### 5.2 What This Layer Does NOT Defend Against (Explicit Non-Goals & Limitations)
+
 > [!WARNING]
 > This subsystem is an application-level detection heuristic and containment envelope; **it is not, and does not claim to be, a mathematically provable or general prompt-injection defense**.
 
 Specifically, it does NOT defend against:
+
 1. **Novel or Paraphrased Semantic Injections:** Natural-language adversarial framing that does not use recognized keywords, delimiters, or high imperative density (e.g., subtle multi-turn gaslighting, plausible pseudo-technical arguments that mislead an agent into unintended actions).
 2. **Context-Dependent Semantic Manipulation:** Legitimate-sounding commands that are subtly malicious in a specific repository environment (e.g., suggesting an innocent-looking `npm install <typosquatted-package>` or altering a configuration flag that weakens security).
 3. **Model-Level Tokenizer & Attention Exploits:** Adversarial token sequences designed to disrupt LLM attention mechanisms or trigger unintended tokenizer merge states.

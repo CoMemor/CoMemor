@@ -2,10 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-const ALLOWED_ORIGINS = new Set([
-  'https://comemor.tech',
-  'https://www.comemor.tech'
-]);
+const ALLOWED_ORIGINS = new Set(['https://comemor.tech', 'https://www.comemor.tech']);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -22,13 +19,13 @@ const SECURITY_HEADERS = {
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
-    'upgrade-insecure-requests'
+    'upgrade-insecure-requests',
   ].join('; '),
   'Cross-Origin-Opener-Policy': 'same-origin',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'document-domain=(), geolocation=(), camera=(), microphone=()'
+  'Permissions-Policy': 'document-domain=(), geolocation=(), camera=(), microphone=()',
 };
 
 function withSecurityHeaders(response) {
@@ -39,7 +36,7 @@ function withSecurityHeaders(response) {
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
-    headers
+    headers,
   });
 }
 
@@ -56,24 +53,37 @@ export default {
 
     if (url.pathname === '/api/waitlist') {
       if (request.method !== 'POST') {
-        return withSecurityHeaders(Response.json({ success: false, message: 'Method not allowed' }, { status: 405 }));
+        return withSecurityHeaders(
+          Response.json({ success: false, message: 'Method not allowed' }, { status: 405 }),
+        );
       }
 
       const origin = request.headers.get('Origin');
-      const isLocalhost = origin && (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'));
+      const isLocalhost =
+        origin &&
+        (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'));
       if (origin && !ALLOWED_ORIGINS.has(origin) && !isLocalhost) {
-        return withSecurityHeaders(Response.json({ success: false, message: 'Forbidden origin' }, { status: 403 }));
+        return withSecurityHeaders(
+          Response.json({ success: false, message: 'Forbidden origin' }, { status: 403 }),
+        );
       }
 
       if (!env.LOOPS_ENDPOINT || !env.LOOPS_MAILING_LIST_ID) {
-        return withSecurityHeaders(Response.json({ success: false, message: 'Waitlist is not configured on the server.' }, { status: 500 }));
+        return withSecurityHeaders(
+          Response.json(
+            { success: false, message: 'Waitlist is not configured on the server.' },
+            { status: 500 },
+          ),
+        );
       }
 
       let data;
       try {
         data = await readBody(request);
       } catch {
-        return withSecurityHeaders(Response.json({ success: false, message: 'Invalid request body.' }, { status: 400 }));
+        return withSecurityHeaders(
+          Response.json({ success: false, message: 'Invalid request body.' }, { status: 400 }),
+        );
       }
 
       // Server-side honeypot check
@@ -81,7 +91,9 @@ export default {
         return withSecurityHeaders(Response.json({ success: true }));
       }
 
-      const email = String(data.email || '').trim().toLowerCase();
+      const email = String(data.email || '')
+        .trim()
+        .toLowerCase();
       const firstName = String(data.firstName || '').trim();
       const lastName = String(data.lastName || '').trim();
       const teamSize = String(data.teamSize || '').trim();
@@ -98,7 +110,12 @@ export default {
         !teamSize ||
         !primaryHost
       ) {
-        return withSecurityHeaders(Response.json({ success: false, message: 'Please complete all required fields.' }, { status: 400 }));
+        return withSecurityHeaders(
+          Response.json(
+            { success: false, message: 'Please complete all required fields.' },
+            { status: 400 },
+          ),
+        );
       }
 
       const payload = new URLSearchParams({
@@ -109,20 +126,22 @@ export default {
         primaryHost,
         userGroup: 'team-cloud-waitlist',
         mailingLists: env.LOOPS_MAILING_LIST_ID,
-        source: 'comemor-waitlist'
+        source: 'comemor-waitlist',
       }).toString();
 
       const upstream = await fetch(env.LOOPS_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: payload
+        body: payload,
       });
 
       const text = await upstream.text();
-      return withSecurityHeaders(new Response(text, {
-        status: upstream.status,
-        headers: { 'Content-Type': 'application/json' }
-      }));
+      return withSecurityHeaders(
+        new Response(text, {
+          status: upstream.status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
     }
 
     if (
@@ -141,5 +160,5 @@ export default {
 
     const assetResponse = await env.ASSETS.fetch(request);
     return withSecurityHeaders(assetResponse);
-  }
+  },
 };

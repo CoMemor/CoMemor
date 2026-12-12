@@ -2,13 +2,14 @@
 
 **Status:** Accepted  
 **Date:** 2026-09-10  
-**Deciders:** Project team  
+**Deciders:** Project team
 
 ---
 
 ## Context
 
 Failure output from builds, test runners, package managers, and runtimes frequently captures sensitive data:
+
 - API keys, personal access tokens (GitHub, NPM, AWS, GCP, Slack, OpenAI, Anthropic)
 - Basic auth credentials in URLs (`https://user:pass@host/`)
 - JWTs, bearer tokens, private keys (PEM format), and SSH keys
@@ -24,7 +25,9 @@ Simple single-regex redaction is insufficient: secrets often follow high-entropy
 We adopt a two-tier redaction pipeline applied to all raw command outputs prior to normalization, hashing, or persistence:
 
 ### Tier 1: Deterministic Pattern Redaction
+
 High-precision regular expressions targeting well-known token formats and credential idioms:
+
 1. **Vendor Token Prefixes:**
    - GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`)
    - NPM (`npm_`)
@@ -42,7 +45,9 @@ High-precision regular expressions targeting well-known token formats and creden
    - Common patterns like `--password=<val>`, `-p <val>`, `SECRET=<val>`, `TOKEN=<val>`
 
 ### Tier 2: Shannon Entropy Analysis
+
 For suspicious alphanumeric tokens (length between 20 and 128 characters) that do not match a specific pattern:
+
 - Calculate Shannon entropy: $H(X) = -\sum_{i=1}^n P(x_i) \log_2 P(x_i)$
 - Base64 charset threshold: $H \ge 4.5$ bits/char
 - Hexadecimal charset threshold: $H \ge 3.0$ bits/char
@@ -50,6 +55,7 @@ For suspicious alphanumeric tokens (length between 20 and 128 characters) that d
 - High-entropy tokens are replaced with `[REDACTED_ENTROPY_TOKEN]`.
 
 ### Redaction Invariant
+
 - Redaction executes **synchronously** in memory before any data reaches SQLite or JSONL.
 - Raw, unredacted failure strings are **never written to disk or stdout/stderr**.
 - Redacted tokens are preserved across normalization passes so fingerprinting operates consistently on scrubbed text.

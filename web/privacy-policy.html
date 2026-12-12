@@ -4,218 +4,296 @@ SPDX-FileCopyrightText: 2026 Prasanna Sai S
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy — CoMemor</title>
+    <meta
+      name="description"
+      content="CoMemor Privacy Policy: Local-first zero-telemetry policy for the open-source MCP server, plus waitlist data processing via Cloudflare Workers &amp; Loops."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Privacy Policy — CoMemor</title>
-  <meta name="description"
-    content="CoMemor Privacy Policy: Local-first zero-telemetry policy for the open-source MCP server, plus waitlist data processing via Cloudflare Workers &amp; Loops.">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="color-scheme" content="light">
+    <link rel="canonical" href="https://comemor.tech/privacy-policy" />
+    <meta name="robots" content="index, follow" />
 
-  <link rel="canonical" href="https://comemor.tech/privacy-policy">
-  <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CoMemor" />
+    <meta property="og:title" content="Privacy Policy — CoMemor" />
+    <meta
+      property="og:description"
+      content="Transparency on local-first OSS zero telemetry and Team Cloud waitlist registration data handling."
+    />
+    <meta property="og:url" content="https://comemor.tech/privacy-policy" />
+    <meta property="og:image" content="https://comemor.tech/assets/og-image.png" />
 
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="CoMemor">
-  <meta property="og:title" content="Privacy Policy — CoMemor">
-  <meta property="og:description"
-    content="Transparency on local-first OSS zero telemetry and Team Cloud waitlist registration data handling.">
-  <meta property="og:url" content="https://comemor.tech/privacy-policy">
-  <meta property="og:image" content="https://comemor.tech/assets/og-image.png">
+    <link rel="icon" type="image/png" href="/assets/comemor-logo.png" />
+    <link rel="apple-touch-icon" href="/assets/comemor-logo.png" />
 
-  <link rel="icon" type="image/png" href="/assets/comemor-logo.png">
-  <link rel="apple-touch-icon" href="/assets/comemor-logo.png">
+    <script src="/assets/head.js?v=2.1.0"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      media="print"
+      data-async-style
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      />
+    </noscript>
+    <link rel="stylesheet" href="/assets/base.css?v=2.2.0" />
+    <link rel="stylesheet" href="/assets/docs.css?v=2.2.0" />
+  </head>
 
-  <script src="/assets/head.js?v=2.1.0"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style"
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-    media="print" data-async-style>
-  <noscript>
-    <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
-  </noscript>
-  <link rel="stylesheet" href="/assets/base.css?v=2.2.0">
-  <link rel="stylesheet" href="/assets/docs.css?v=2.2.0">
-</head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <div class="progress" id="progress" aria-hidden="true"></div>
 
-<body>
-  <a class="skip" href="#main">Skip to main content</a>
-  <div class="progress" id="progress" aria-hidden="true"></div>
-
-  <div class="announce" id="announce"><b>NEW</b>CoMemor v1.1.5 is live on npm — unified CLI launcher &amp; Memory Console dashboard
-    <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">Read the release →</a></div>
-
-  <header class="nav" id="nav">
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="CoMemor home">
-        <span class="logo"><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="32" height="32" fetchpriority="high"></span>
-        CoMemor <span class="ver">v1.1.5</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="/">Home</a>
-        <a href="/guides/ide-setup.html">IDE Setup</a>
-        <a href="/architecture.html">Architecture</a>
-        <a href="/waitlist">Team Cloud</a>
-      </nav>
-      <div class="nav-r">
-        <a class="star-pill" href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="currentColor" stroke="none" /></svg><span id="gh-stars">Star</span>
-        </a>
-        <a class="btn btn-dark" href="/#install">Get started <svg class="i arr" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg></a>
-        <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mmenu"><span></span></button>
-      </div>
+    <div class="announce" id="announce">
+      <b>NEW</b>CoMemor v1.1.5 is live on npm — unified CLI launcher &amp; Memory Console dashboard
+      <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
+        >Read the release →</a
+      >
     </div>
-  </header>
 
-  <div class="mobile-menu" id="mmenu" aria-label="Mobile navigation">
-    <a class="ml" href="/">Home</a>
-    <a class="ml" href="/guides/ide-setup.html">IDE Setup</a>
-    <a class="ml" href="/architecture.html">Architecture</a>
-    <a class="ml" href="/waitlist">Team Cloud</a>
-    <a class="btn btn-dark btn-lg" href="/#install" style="align-self:flex-start;margin-top:18px">Get started</a>
-  </div>
-
-  <main id="main">
-    <section class="doc-hero">
+    <header class="nav" id="nav">
       <div class="wrap">
-        <div class="doc-hero-breadcrumb">
-          <a href="/">Home</a> &rsaquo; <span>Privacy Policy</span>
-        </div>
-        <div class="eyebrow"><i></i> Data Governance &amp; Privacy</div>
-        <h1>Privacy Policy.</h1>
-        <p class="doc-hero-sub">
-          Last updated: December 7, 2026. Plain-language transparency covering CoMemor&rsquo;s zero-telemetry local MCP
-          prototype and Team Cloud waitlist enrollment.
-        </p>
-      </div>
-    </section>
-
-    <section class="doc-main">
-      <div class="wrap doc-grid">
-        <aside class="doc-toc" aria-label="Privacy policy sections">
-          <div class="doc-toc-title">Sections</div>
-          <ul>
-            <li><a href="#local-oss">1. Local OSS Prototype</a></li>
-            <li><a href="#waitlist-data">2. Team Cloud Waitlist Data</a></li>
-            <li><a href="#infrastructure">3. Waitlist Infrastructure</a></li>
-            <li><a href="#rights">4. Deletion &amp; Contact</a></li>
-          </ul>
-          <div class="doc-toc-cta">
-            <p>Review security controls for memory records &amp; redaction.</p>
-            <a class="btn btn-line btn-sm" href="/docs/threat-model.html">Read Threat Model</a>
-          </div>
-        </aside>
-
-        <article class="doc-body">
-          <section id="local-oss">
-            <h2>1. Open-Source Local Prototype (Zero Telemetry)</h2>
-            <p>
-              Running <code>npx comemor</code> executes exclusively on your local workstation. The MCP server collects
-              zero analytics, transmits zero source code or stack traces to CoMemor servers, and binds its local
-              Memory Console bridge exclusively to <code>127.0.0.1</code>. All failure records, verification events,
-              and SQLite indexes reside locally under your workspace&rsquo;s <code>.agent-memory/</code> directory.
-            </p>
-          </section>
-
-          <section id="waitlist-data">
-            <h2>2. Information Collected on the Team Cloud Waitlist</h2>
-            <p>
-              When you voluntarily submit the waitlist form at <code>/waitlist</code> or via the Team Cloud modal on
-              <code>comemor.tech</code>, we collect only the details you provide:
-            </p>
-            <ul>
-              <li>First name and last name</li>
-              <li>Work or contact email address</li>
-              <li>Engineering team size bracket</li>
-              <li>Primary MCP client (e.g., Cursor, Claude Code, VS Code, Windsurf, Antigravity)</li>
-            </ul>
-            <p>
-              We use this information solely to prioritize Team Cloud cohort invitations, understand supported MCP host
-              adapters, and share product launch updates. We never sell, rent, or broker registrant information.
-            </p>
-          </section>
-
-          <section id="infrastructure">
-            <h2>3. Website &amp; Waitlist Subprocessors</h2>
-            <p>
-              Submissions sent to <code>/api/waitlist</code> are processed strictly over HTTPS via
-              <strong>Cloudflare Workers</strong> (with edge rate-limiting and honeypot anti-abuse protection) and stored
-              for waitlist cohort communication using <strong>Loops</strong> (<code>loops.so</code>). The static website
-              uses zero third-party advertising trackers or behavioral analytics pixels. Note that when visiting
-              <code>comemor.tech</code>, your browser issues one read-only request to GitHub&rsquo;s public API
-              (<code>api.github.com/repos/CoMemor/CoMemor</code>) to display the live repository star badge.
-            </p>
-          </section>
-
-          <section id="rights">
-            <h2>4. Data Retention, Access &amp; Deletion</h2>
-            <p>
-              You may request access to, export of, or permanent deletion of your waitlist registration record at any
-              time by emailing <a href="mailto:privacy@comemor.tech">privacy@comemor.tech</a> or opening a privacy
-              request via our official repository communication channels.
-            </p>
-          </section>
-        </article>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <a class="brand" href="/">
-            <span class="logo"><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="26" height="26"></span>
-            CoMemor <span class="ver">v1.1.5</span>
-          </a>
-          <p>Persistent engineering memory for AI coding agents. Free local OSS prototype (GPL-3.0-only) + Team Cloud waitlist.</p>
-        </div>
-        <div class="footer-col">
-          <h4>Product</h4>
-          <a href="/#how">How it works</a>
-          <a href="/#cost">Cost &amp; ROI Calculator</a>
-          <a href="/#trust">Trust &amp; Console</a>
-          <a href="/#pricing">Prototype vs Team Cloud</a>
-          <a href="/waitlist">Join Team Waitlist</a>
-        </div>
-        <div class="footer-col">
-          <h4>Documentation</h4>
-          <a href="/guides/ide-setup.html">IDE Setup Guide</a>
-          <a href="/docs/cursor-mcp-setup.html">Cursor MCP Setup</a>
-          <a href="/docs/claude-code-setup.html">Claude Code Setup</a>
+        <a class="brand" href="/" aria-label="CoMemor home">
+          <span class="logo"
+            ><img
+              src="/assets/comemor-logo.webp"
+              alt="CoMemor logo"
+              width="32"
+              height="32"
+              fetchpriority="high"
+          /></span>
+          CoMemor <span class="ver">v1.1.5</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/guides/ide-setup.html">IDE Setup</a>
           <a href="/architecture.html">Architecture</a>
-          <a href="/docs/threat-model.html">Threat Model</a>
-        </div>
-        <div class="footer-col">
-          <h4>Project &amp; Legal</h4>
-          <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">GitHub Repository</a>
-          <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">npm Package</a>
-          <a href="https://github.com/CoMemor/CoMemor/issues" target="_blank" rel="noopener">Roadmap &amp; Issues</a>
-          <a href="/privacy-policy">Privacy Policy</a>
-          <a href="/llms.txt">LLMs.txt</a>
+          <a href="/waitlist">Team Cloud</a>
+        </nav>
+        <div class="nav-r">
+          <a
+            class="star-pill"
+            href="https://github.com/CoMemor/CoMemor"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"
+                fill="currentColor"
+                stroke="none"
+              /></svg
+            ><span id="gh-stars">Star</span>
+          </a>
+          <a class="btn btn-dark" href="/#install"
+            >Get started
+            <svg
+              class="i arr"
+              style="width: 14px; height: 14px"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" /></svg
+          ></a>
+          <button
+            class="burger"
+            id="burger"
+            type="button"
+            aria-label="Menu"
+            aria-expanded="false"
+            aria-controls="mmenu"
+          >
+            <span></span>
+          </button>
         </div>
       </div>
-      <div class="footer-bottom">
-        <span>&copy; <span id="yr">2026</span> CoMemor &middot; Free Local Prototype (GPL-3.0-only) &middot; Team Cloud Waitlist Open</span>
-        <div class="footer-bottom-links">
-          <a href="/privacy-policy">Privacy</a>
-          <a href="/docs/threat-model.html">Security</a>
-          <a href="/waitlist">Waitlist</a>
-        </div>
-      </div>
+    </header>
+
+    <div class="mobile-menu" id="mmenu" aria-label="Mobile navigation">
+      <a class="ml" href="/">Home</a>
+      <a class="ml" href="/guides/ide-setup.html">IDE Setup</a>
+      <a class="ml" href="/architecture.html">Architecture</a>
+      <a class="ml" href="/waitlist">Team Cloud</a>
+      <a
+        class="btn btn-dark btn-lg"
+        href="/#install"
+        style="align-self: flex-start; margin-top: 18px"
+        >Get started</a
+      >
     </div>
-    <div class="footer-mark" aria-hidden="true">CoMemor</div>
-  </footer>
 
-  <script defer src="/assets/shell.js?v=2.2.0"></script>
-</body>
+    <main id="main">
+      <section class="doc-hero">
+        <div class="wrap">
+          <div class="doc-hero-breadcrumb">
+            <a href="/">Home</a> &rsaquo; <span>Privacy Policy</span>
+          </div>
+          <div class="eyebrow"><i></i> Data Governance &amp; Privacy</div>
+          <h1>Privacy Policy.</h1>
+          <p class="doc-hero-sub">
+            Last updated: December 7, 2026. Plain-language transparency covering CoMemor&rsquo;s
+            zero-telemetry local MCP prototype and Team Cloud waitlist enrollment.
+          </p>
+        </div>
+      </section>
 
+      <section class="doc-main">
+        <div class="wrap doc-grid">
+          <aside class="doc-toc" aria-label="Privacy policy sections">
+            <div class="doc-toc-title">Sections</div>
+            <ul>
+              <li><a href="#local-oss">1. Local OSS Prototype</a></li>
+              <li><a href="#waitlist-data">2. Team Cloud Waitlist Data</a></li>
+              <li><a href="#infrastructure">3. Waitlist Infrastructure</a></li>
+              <li><a href="#rights">4. Deletion &amp; Contact</a></li>
+            </ul>
+            <div class="doc-toc-cta">
+              <p>Review security controls for memory records &amp; redaction.</p>
+              <a class="btn btn-line btn-sm" href="/docs/threat-model.html">Read Threat Model</a>
+            </div>
+          </aside>
+
+          <article class="doc-body">
+            <section id="local-oss">
+              <h2>1. Open-Source Local Prototype (Zero Telemetry)</h2>
+              <p>
+                Running <code>npx comemor</code> executes exclusively on your local workstation. The
+                MCP server collects zero analytics, transmits zero source code or stack traces to
+                CoMemor servers, and binds its local Memory Console bridge exclusively to
+                <code>127.0.0.1</code>. All failure records, verification events, and SQLite indexes
+                reside locally under your workspace&rsquo;s <code>.agent-memory/</code> directory.
+              </p>
+            </section>
+
+            <section id="waitlist-data">
+              <h2>2. Information Collected on the Team Cloud Waitlist</h2>
+              <p>
+                When you voluntarily submit the waitlist form at <code>/waitlist</code> or via the
+                Team Cloud modal on <code>comemor.tech</code>, we collect only the details you
+                provide:
+              </p>
+              <ul>
+                <li>First name and last name</li>
+                <li>Work or contact email address</li>
+                <li>Engineering team size bracket</li>
+                <li>
+                  Primary MCP client (e.g., Cursor, Claude Code, VS Code, Windsurf, Antigravity)
+                </li>
+              </ul>
+              <p>
+                We use this information solely to prioritize Team Cloud cohort invitations,
+                understand supported MCP host adapters, and share product launch updates. We never
+                sell, rent, or broker registrant information.
+              </p>
+            </section>
+
+            <section id="infrastructure">
+              <h2>3. Website &amp; Waitlist Subprocessors</h2>
+              <p>
+                Submissions sent to <code>/api/waitlist</code> are processed strictly over HTTPS via
+                <strong>Cloudflare Workers</strong> (with edge rate-limiting and honeypot anti-abuse
+                protection) and stored for waitlist cohort communication using
+                <strong>Loops</strong> (<code>loops.so</code>). The static website uses zero
+                third-party advertising trackers or behavioral analytics pixels. Note that when
+                visiting <code>comemor.tech</code>, your browser issues one read-only request to
+                GitHub&rsquo;s public API (<code>api.github.com/repos/CoMemor/CoMemor</code>) to
+                display the live repository star badge.
+              </p>
+            </section>
+
+            <section id="rights">
+              <h2>4. Data Retention, Access &amp; Deletion</h2>
+              <p>
+                You may request access to, export of, or permanent deletion of your waitlist
+                registration record at any time by emailing
+                <a href="mailto:privacy@comemor.tech">privacy@comemor.tech</a> or opening a privacy
+                request via our official repository communication channels.
+              </p>
+            </section>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="/">
+              <span class="logo"
+                ><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="26" height="26"
+              /></span>
+              CoMemor <span class="ver">v1.1.5</span>
+            </a>
+            <p>
+              Persistent engineering memory for AI coding agents. Free local OSS prototype
+              (GPL-3.0-only) + Team Cloud waitlist.
+            </p>
+          </div>
+          <div class="footer-col">
+            <h4>Product</h4>
+            <a href="/#how">How it works</a>
+            <a href="/#cost">Cost &amp; ROI Calculator</a>
+            <a href="/#trust">Trust &amp; Console</a>
+            <a href="/#pricing">Prototype vs Team Cloud</a>
+            <a href="/waitlist">Join Team Waitlist</a>
+          </div>
+          <div class="footer-col">
+            <h4>Documentation</h4>
+            <a href="/guides/ide-setup.html">IDE Setup Guide</a>
+            <a href="/docs/cursor-mcp-setup.html">Cursor MCP Setup</a>
+            <a href="/docs/claude-code-setup.html">Claude Code Setup</a>
+            <a href="/architecture.html">Architecture</a>
+            <a href="/docs/threat-model.html">Threat Model</a>
+          </div>
+          <div class="footer-col">
+            <h4>Project &amp; Legal</h4>
+            <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener"
+              >GitHub Repository</a
+            >
+            <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
+              >npm Package</a
+            >
+            <a href="https://github.com/CoMemor/CoMemor/issues" target="_blank" rel="noopener"
+              >Roadmap &amp; Issues</a
+            >
+            <a href="/privacy-policy">Privacy Policy</a>
+            <a href="/llms.txt">LLMs.txt</a>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span
+            >&copy; <span id="yr">2026</span> CoMemor &middot; Free Local Prototype (GPL-3.0-only)
+            &middot; Team Cloud Waitlist Open</span
+          >
+          <div class="footer-bottom-links">
+            <a href="/privacy-policy">Privacy</a>
+            <a href="/docs/threat-model.html">Security</a>
+            <a href="/waitlist">Waitlist</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-mark" aria-hidden="true">CoMemor</div>
+    </footer>
+
+    <script defer src="/assets/shell.js?v=2.2.0"></script>
+  </body>
 </html>
