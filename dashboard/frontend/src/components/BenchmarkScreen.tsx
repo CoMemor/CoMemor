@@ -14,12 +14,13 @@ import { formatMs, formatPercent, formatDateTime, formatBytes } from '../lib/for
 
 interface Props {
   onFetchBenchmarks: () => Promise<BenchmarkResult>;
+  refreshSignal?: number;
 }
 
 const NR = 'Not reported';
 const orNR = (v: string | null): string => v ?? NR;
 
-export function BenchmarkScreen({ onFetchBenchmarks }: Props): ReactNode {
+export function BenchmarkScreen({ onFetchBenchmarks, refreshSignal }: Props): ReactNode {
   const [result, setResult] = useState<BenchmarkResult | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -40,6 +41,12 @@ export function BenchmarkScreen({ onFetchBenchmarks }: Props): ReactNode {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (refreshSignal !== undefined && refreshSignal > 0) {
+      void load();
+    }
+  }, [refreshSignal, load]);
 
   const header = (
     <PageHeader

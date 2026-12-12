@@ -19,6 +19,7 @@ import { formatPercent } from '../lib/format.js';
 interface Props {
   onFetchExplainability: (query?: string) => Promise<ExplainabilityData | null>;
   onFetchRecordDetail: (id: string) => Promise<FullMemoryRecord | null>;
+  refreshSignal?: number;
 }
 
 const NOT_COMPUTED = 'Not computed';
@@ -67,18 +68,24 @@ function Filters({ c }: { c: ExplainabilityCandidate }): ReactNode {
 export function ExplainabilityScreen({
   onFetchExplainability,
   onFetchRecordDetail,
+  refreshSignal,
 }: Props): ReactNode {
   const [data, setData] = useState<ExplainabilityData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [queryInput, setQueryInput] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
+  const activeQueryRef = useRef('');
   const inspector = useRecordInspector(onFetchRecordDetail);
 
   const fetchRef = useRef(onFetchExplainability);
   useEffect(() => {
     fetchRef.current = onFetchExplainability;
   }, [onFetchExplainability]);
+
+  useEffect(() => {
+    activeQueryRef.current = activeQuery;
+  }, [activeQuery]);
 
   const load = useCallback(async (query: string) => {
     setIsLoading(true);
@@ -95,6 +102,12 @@ export function ExplainabilityScreen({
   useEffect(() => {
     void load('');
   }, [load]);
+
+  useEffect(() => {
+    if (refreshSignal !== undefined && refreshSignal > 0) {
+      void load(activeQueryRef.current);
+    }
+  }, [refreshSignal, load]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
