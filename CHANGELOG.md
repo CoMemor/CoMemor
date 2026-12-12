@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Drive-relative Windows paths bypassed containment (`src/policy/commandPolicy.ts`):** arguments like `D:secret.txt` (drive letter and colon, no separator) were not classified as path-like, so `isOutsideWorkspace()` was never consulted and a command such as `python D:secret.txt` was allowed on a Windows workspace. A new exported `isPathLikeArgument()` classifies them as path-like when the workspace root is a Windows path; on POSIX workspaces such names remain ordinary filenames and are not falsely rejected.
 - **Lockfile staleness false positives (`src/core/staleness.ts`):** `checkRecordStaleness` previously compared `sha256:`-prefixed hashes from its own `getLockfileHashes` against the raw SHA-256 hex digests persisted by `record_failure` via `buildEnvironmentSnapshot`, and covered a smaller lockfile set (`npm-shrinkwrap.json` and `Pipfile.lock` were omitted). Every record created in a workspace containing a lockfile was therefore permanently flagged stale with a false "lockfile changed" reason. Staleness evaluation now reuses the single canonical `getLockfileHashes` implementation from `src/core/environment.ts` (raw hex, full lockfile set) and compares digests tolerantly so legacy prefixed values still match.
 
 ---

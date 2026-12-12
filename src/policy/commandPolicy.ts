@@ -292,6 +292,16 @@ function isWindowsDrivePath(p: string): boolean {
   return /^[a-zA-Z]:(?:[\\/]|$)/.test(p);
 }
 
+/**
+ * Windows drive-relative paths such as `D:secret.txt` (drive letter, colon, no separator).
+ * These resolve against the per-drive current directory on Windows, so they can escape the
+ * workspace. They are only meaningful on a Windows workspace: on POSIX, `D:foo` is an ordinary
+ * filename and must not be rejected.
+ */
+function isWindowsDriveRelativePath(p: string): boolean {
+  return /^[a-zA-Z]:/.test(p);
+}
+
 function isUncPath(p: string): boolean {
   return /^(?:\\\\|\/\/)[^\\/]/.test(p);
 }
@@ -329,6 +339,23 @@ export function isOutsideWorkspace(workspaceRoot: string, candidate: string): bo
   const resolved = path.posix.resolve(normRoot, normCand);
   const relative = path.posix.relative(normRoot, resolved);
   return relative.startsWith('..') || path.posix.isAbsolute(relative);
+}
+
+/**
+ * Decides whether an argument should be run through the workspace containment check.
+ * Drive-relative paths (`D:secret.txt`) count as path-like only when the workspace root is a
+ * Windows path, so POSIX filenames containing `:` are not falsely rejected.
+ */
+export function isPathLikeArgument(workspaceRoot: string, cand: string): boolean {
+  return (
+    cand.includes('/') ||
+    cand.includes('\\') ||
+    cand.includes('..') ||
+    path.isAbsolute(cand) ||
+    isWindowsDrivePath(cand) ||
+    isUncPath(cand) ||
+    (isWindowsDrivePath(workspaceRoot) && isWindowsDriveRelativePath(cand))
+  );
 }
 
 export class CommandPolicyEngine {
@@ -467,13 +494,7 @@ export class CommandPolicyEngine {
       for (const cand of candidates) {
         if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
 
-        const isPathLike =
-          cand.includes('/') ||
-          cand.includes('\\') ||
-          cand.includes('..') ||
-          path.isAbsolute(cand) ||
-          isWindowsDrivePath(cand) ||
-          isUncPath(cand);
+        const isPathLike = isPathLikeArgument(this.workspaceRoot, cand);
 
         if (isPathLike && isOutsideWorkspace(this.workspaceRoot, cand)) {
           return {
