@@ -92,6 +92,7 @@ describe('Dashboard Bridge Static Asset Serving & SPA Routing', () => {
 
       const healthRes = await fastify.inject({ method: 'GET', url: '/api/health' });
       expect(healthRes.statusCode).toBe(200);
+      expect(healthRes.headers['cache-control']).toBe('no-store');
       const healthJson = JSON.parse(healthRes.body) as {
         service: string;
         status: string;
@@ -102,6 +103,14 @@ describe('Dashboard Bridge Static Asset Serving & SPA Routing', () => {
       expect(healthJson.status).toBe('ok');
       expect(healthJson.frontendBuilt).toBe(true);
       expect(healthJson.version).toBeTruthy();
+
+      const statsRes = await fastify.inject({ method: 'GET', url: '/api/stats' });
+      expect(statsRes.statusCode).toBe(200);
+      expect(statsRes.headers['cache-control']).toBe('no-store');
+
+      const recordsRes = await fastify.inject({ method: 'GET', url: '/api/records?limit=10' });
+      expect(recordsRes.statusCode).toBe(200);
+      expect(recordsRes.headers['cache-control']).toBe('no-store');
 
       const missingApi = await fastify.inject({ method: 'GET', url: '/api/does-not-exist' });
       expect(missingApi.statusCode).toBe(404);

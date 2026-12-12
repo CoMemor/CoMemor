@@ -19,6 +19,7 @@ import { formatNumber, formatRelative } from '../lib/format.js';
 interface Props {
   onFetchAudit: () => Promise<SecurityAuditData | null>;
   onFetchRecordDetail: (id: string) => Promise<FullMemoryRecord | null>;
+  refreshSignal?: number;
 }
 
 function statusTone(status: string): 'success' | 'warning' | 'neutral' {
@@ -28,7 +29,11 @@ function statusTone(status: string): 'success' | 'warning' | 'neutral' {
   return 'neutral';
 }
 
-export function SecurityAuditScreen({ onFetchAudit, onFetchRecordDetail }: Props): ReactNode {
+export function SecurityAuditScreen({
+  onFetchAudit,
+  onFetchRecordDetail,
+  refreshSignal,
+}: Props): ReactNode {
   const [data, setData] = useState<SecurityAuditData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -54,6 +59,12 @@ export function SecurityAuditScreen({ onFetchAudit, onFetchRecordDetail }: Props
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (refreshSignal !== undefined && refreshSignal > 0) {
+      void load();
+    }
+  }, [refreshSignal, load]);
 
   const header = (
     <PageHeader
