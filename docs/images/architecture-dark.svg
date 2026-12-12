@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" role="img" aria-label="CoMemor architecture: AI agent talks to the CoMemor MCP server over stdio; the server writes .agent-memory records in your repo; a separate read-only dashboard process reads them.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8d96a0"/></marker><marker id="ahs" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M10 0L0 5L10 10z" fill="#8d96a0"/></marker></defs>
+<rect width="1000" height="520" rx="18" fill="#0d1117"/>
+<text x="40" y="42" fill="#8d96a0" font-size="11" font-weight="700" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">YOUR MACHINE</text>
+<rect x="24" y="56" width="952" height="440" rx="18" fill="none" stroke="#30363d" stroke-width="1.2" stroke-dasharray="5 5"/>
+<rect x="48" y="92" width="200" height="230" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+<text x="148" y="122" fill="#e6edf3" font-size="15" font-weight="700" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">AI coding agent</text>
+<text x="148" y="142" fill="#8d96a0" font-size="12" font-weight="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">MCP host</text>
+<rect x="66" y="160" width="164" height="24" rx="8" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="148" y="176" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Cursor</text>
+<rect x="66" y="190" width="164" height="24" rx="8" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="148" y="206" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Claude Code / Desktop</text>
+<rect x="66" y="220" width="164" height="24" rx="8" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="148" y="236" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Antigravity</text>
+<rect x="66" y="250" width="164" height="24" rx="8" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="148" y="266" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Windsurf</text>
+<rect x="66" y="280" width="164" height="24" rx="8" fill="#0d1117" stroke="#30363d" stroke-width="1"/>
+<text x="148" y="296" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">VS Code</text>
+<rect x="48" y="350" width="200" height="112" rx="12" fill="#3a2a05" stroke="#d29922" stroke-width="1.2"/>
+<text x="148" y="380" fill="#d29922" font-size="15" font-weight="700" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">You</text>
+<text x="148" y="402" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">confirm commands</text>
+<text x="148" y="420" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">review records</text>
+<text x="148" y="438" fill="#e6edf3" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">decide approvals</text>
+<rect x="330" y="92" width="340" height="370" rx="16" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="350" y="122" fill="#e6edf3" font-size="16" font-weight="800" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">CoMemor MCP server</text>
+<text x="650" y="122" fill="#58a6ff" font-size="12" font-weight="600" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">npx comemor</text>
+<text x="350" y="142" fill="#8d96a0" font-size="12" font-weight="400" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">stdio · JSON-RPC only on stdout</text>
+<rect x="350" y="160" width="300" height="24" rx="8" fill="#0c2d6b" stroke="none" stroke-width="0"/>
+<text x="364" y="177" fill="#58a6ff" font-size="12" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">find_fix</text>
+<rect x="350" y="190" width="300" height="24" rx="8" fill="#0c2d6b" stroke="none" stroke-width="0"/>
+<text x="364" y="207" fill="#58a6ff" font-size="12" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">record_failure</text>
+<rect x="350" y="220" width="300" height="24" rx="8" fill="#0c2d6b" stroke="none" stroke-width="0"/>
+<text x="364" y="237" fill="#58a6ff" font-size="12" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">verify_fix</text>
+<rect x="350" y="250" width="300" height="24" rx="8" fill="#0c2d6b" stroke="none" stroke-width="0"/>
+<text x="364" y="267" fill="#58a6ff" font-size="12" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">record_verification_outcome</text>
+<rect x="350" y="280" width="300" height="24" rx="8" fill="#0c2d6b" stroke="none" stroke-width="0"/>
+<text x="364" y="297" fill="#58a6ff" font-size="12" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">list_memory_stats</text>
+<text x="350" y="336" fill="#8d96a0" font-size="10.5" font-weight="700" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">INSIDE THE SERVER</text>
+<rect x="350" y="346" width="300" height="22" rx="7" fill="#0f2d1a" stroke="none" stroke-width="0"/>
+<text x="362" y="361" fill="#3fb950" font-size="12" font-weight="700" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Normalize + redact</text>
+<text x="638" y="361" fill="#e6edf3" font-size="11.5" font-weight="400" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">secrets stripped before disk</text>
+<rect x="350" y="372" width="300" height="22" rx="7" fill="#2a1a4a" stroke="none" stroke-width="0"/>
+<text x="362" y="387" fill="#bc8cff" font-size="12" font-weight="700" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Exact + fuzzy match</text>
+<text x="638" y="387" fill="#e6edf3" font-size="11.5" font-weight="400" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">SHA-256 · SQLite FTS5</text>
+<rect x="350" y="398" width="300" height="22" rx="7" fill="#3a2a05" stroke="none" stroke-width="0"/>
+<text x="362" y="413" fill="#d29922" font-size="12" font-weight="700" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Poison heuristics</text>
+<text x="638" y="413" fill="#e6edf3" font-size="11.5" font-weight="400" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">7 detectors → quarantine</text>
+<rect x="350" y="424" width="300" height="22" rx="7" fill="#3d1114" stroke="none" stroke-width="0"/>
+<text x="362" y="439" fill="#f85149" font-size="12" font-weight="700" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Policy assessment</text>
+<text x="638" y="439" fill="#e6edf3" font-size="11.5" font-weight="400" text-anchor="end" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">verify_fix · never executes</text>
+<rect x="760" y="92" width="196" height="230" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+<text x="858.0" y="122" fill="#e6edf3" font-size="14" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">.agent-memory/</text>
+<text x="858.0" y="141" fill="#8d96a0" font-size="12" font-weight="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">in your repository</text>
+<rect x="774" y="158" width="168" height="52" rx="9" fill="#0f2d1a" stroke="#3fb950" stroke-width="1"/>
+<text x="858.0" y="180" fill="#3fb950" font-size="12.5" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">records.jsonl</text>
+<text x="858.0" y="198" fill="#e6edf3" font-size="11" font-weight="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">append-only · git-diffable</text>
+<rect x="774" y="220" width="168" height="52" rx="9" fill="#0d1117" stroke="#30363d" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="858.0" y="242" fill="#e6edf3" font-size="12.5" font-weight="700" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">index.db</text>
+<text x="858.0" y="260" fill="#8d96a0" font-size="11" font-weight="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">SQLite FTS5 · rebuilt</text>
+<rect x="774" y="282" width="168" height="30" rx="9" fill="#0d1117" stroke="#30363d" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="858.0" y="302" fill="#8d96a0" font-size="11" font-weight="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">logs · approvals · quarantine</text>
+<rect x="760" y="350" width="196" height="112" rx="12" fill="#2a1a4a" stroke="#bc8cff" stroke-width="1.2"/>
+<text x="858.0" y="380" fill="#bc8cff" font-size="15" font-weight="700" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Memory Console</text>
+<text x="858.0" y="400" fill="#e6edf3" font-size="12" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">127.0.0.1:4321</text>
+<text x="858.0" y="420" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">separate process · read-only</text>
+<text x="858.0" y="438" fill="#e6edf3" font-size="12" font-weight="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">decisions → audit log only</text>
+<line x1="250" y1="200" x2="328" y2="200" stroke="#8d96a0" stroke-width="1.6" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<text x="289" y="190" fill="#8d96a0" font-size="11" font-weight="600" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">MCP</text>
+<line x1="672" y1="200" x2="758" y2="200" stroke="#8d96a0" stroke-width="1.6" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<text x="715" y="190" fill="#8d96a0" font-size="11" font-weight="600" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">read/write</text>
+<line x1="148" y1="348" x2="148" y2="324" stroke="#d29922" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="858" y1="324" x2="858" y2="348" stroke="#bc8cff" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="866" y="338" fill="#8d96a0" font-size="11" font-weight="600" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">reads</text>
+<text x="500" y="506" fill="#8d96a0" font-size="12" font-weight="500" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">The server never executes commands. Execution stays with your host and you.</text>
+</svg>
