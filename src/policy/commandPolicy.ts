@@ -513,6 +513,9 @@ export class CommandPolicyEngine {
     try {
       const content = fs.readFileSync(resolvedPath, 'utf8');
       const lines = content.split('\n').filter((l) => l.trim().length > 0);
+      // The file is an append-only audit log: the latest matching decision wins,
+      // so a later reject/deny revokes an earlier approve (and vice versa).
+      let latestDecision: 'approve' | 'reject' | 'deny' | undefined;
       for (const line of lines) {
         try {
           const parsed: unknown = JSON.parse(line);
@@ -530,21 +533,17 @@ export class CommandPolicyEngine {
             continue; // Skip malformed lines
           }
 
-          if (record.decision === 'approve') {
-            const commandMatches = record.command.trim() === commandString.trim();
-            if (approvalId) {
-              if (record.approvalId === approvalId && commandMatches) {
-                return true;
-              }
-            } else if (commandMatches) {
-              return true;
-            }
+          const commandMatches = record.command.trim() === commandString.trim();
+          const idMatches = approvalId ? record.approvalId === approvalId : true;
+          if (commandMatches && idMatches) {
+            latestDecision = record.decision;
           }
         } catch {
           // Skip corrupted line and continue evaluating
           continue;
         }
       }
+      return latestDecision === 'approve';
     } catch {
       return false;
     }
