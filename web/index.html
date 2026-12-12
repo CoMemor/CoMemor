@@ -4,1630 +4,751 @@ SPDX-FileCopyrightText: 2026 Prasanna Sai S
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CoMemor — Stop paying your AI to fix the same bug twice</title>
-    <meta
-      name="description"
-      content="CoMemor gives your codebase a memory. When one AI agent fixes a problem, every agent after it already knows — so your team ships faster and your token bill stops leaking. Local-first, open source. Start with npx comemor."
-    />
-    <meta name="theme-color" content="#ffffff" />
-    <meta name="color-scheme" content="light" />
-    <meta name="robots" content="index, follow" />
-    <meta name="google-site-verification" content="1vg3VZmgQpHWwt58Bf5yiXNUFR7dSXyiq-qmbR12jcU" />
 
-    <link rel="canonical" href="https://comemor.tech/" />
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CoMemor — Your AI shouldn't debug the same error twice</title>
+  <meta name="description"
+    content="CoMemor remembers every confirmed fix and hands it back the moment the error returns. Persistent memory for AI coding agents. Local-first, open source. Start with npx comemor.">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="index, follow">
+  <meta name="google-site-verification" content="1vg3VZmgQpHWwt58Bf5yiXNUFR7dSXyiq-qmbR12jcU" />
 
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="CoMemor" />
-    <meta property="og:title" content="CoMemor — Stop paying your AI to fix the same bug twice" />
-    <meta
-      property="og:description"
-      content="CoMemor gives your codebase a memory. Fix a problem once and every AI agent after it already knows — less wasted time, fewer wasted tokens. Local-first and open source."
-    />
-    <meta property="og:url" content="https://comemor.tech/" />
-    <meta property="og:image" content="https://comemor.tech/assets/og-image.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta
-      property="og:image:alt"
-      content="CoMemor — Persistent Memory MCP Server for AI Coding Agents"
-    />
+  <link rel="canonical" href="https://comemor.tech/">
 
-    <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="CoMemor — Stop paying your AI to fix the same bug twice" />
-    <meta
-      name="twitter:description"
-      content="Give your codebase a memory. Fix it once, every AI agent remembers. Local-first, open source."
-    />
-    <meta name="twitter:image" content="https://comemor.tech/assets/og-image.png" />
-    <meta
-      name="twitter:image:alt"
-      content="CoMemor — Persistent Memory MCP Server for AI Coding Agents"
-    />
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="CoMemor">
+  <meta property="og:title" content="CoMemor — Your AI shouldn't debug the same error twice">
+  <meta property="og:description"
+    content="CoMemor remembers every confirmed fix and hands it back the moment the error returns. Local-first, open source.">
+  <meta property="og:url" content="https://comemor.tech/">
+  <meta property="og:image" content="https://comemor.tech/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="CoMemor — Persistent Memory MCP Server for AI Coding Agents">
 
-    <!-- Favicon / Logo -->
-    <link rel="icon" type="image/png" href="assets/comemor-logo.png" />
-    <link rel="apple-touch-icon" href="assets/comemor-logo.png" />
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CoMemor — Your AI shouldn't debug the same error twice">
+  <meta name="twitter:description" content="Fix it once, every AI agent remembers. Local-first, open source.">
+  <meta name="twitter:image" content="https://comemor.tech/assets/og-image.png">
+  <meta name="twitter:image:alt" content="CoMemor — Persistent Memory MCP Server for AI Coding Agents">
 
-    <!-- Structured Data (JSON-LD) — unchanged -->
-    <script type="application/ld+json">
+  <!-- Favicon / Logo -->
+  <link rel="icon" type="image/png" href="assets/comemor-logo.png">
+  <link rel="apple-touch-icon" href="assets/comemor-logo.png">
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
       {
-        "@context": "https://schema.org",
-        "@graph": [
+        "@type": "SoftwareApplication",
+        "@id": "https://comemor.tech/#software",
+        "name": "CoMemor",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Cross-platform / Node.js 22.5+ (Windows, macOS, Linux)",
+        "softwareRequirements": "Node.js >= 22.5.0",
+        "softwareVersion": "1.1.5",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "codeRepository": "https://github.com/CoMemor/CoMemor",
+        "sameAs": [
+          "https://github.com/CoMemor/CoMemor",
+          "https://www.npmjs.com/package/comemor"
+        ],
+        "description": "Persistent, repository-scoped engineering memory for AI coding agents over Model Context Protocol.",
+        "url": "https://comemor.tech/"
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://comemor.tech/#website",
+        "url": "https://comemor.tech/",
+        "name": "CoMemor",
+        "description": "Persistent engineering memory for AI coding agents via MCP.",
+        "publisher": {
+          "@type": "Organization",
+          "name": "CoMemor",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://comemor.tech/assets/comemor-logo.png"
+          }
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://comemor.tech/#faq",
+        "mainEntity": [
           {
-            "@type": "SoftwareApplication",
-            "@id": "https://comemor.tech/#software",
-            "name": "CoMemor",
-            "applicationCategory": "DeveloperApplication",
-            "operatingSystem": "Cross-platform / Node.js 22.5+ (Windows, macOS, Linux)",
-            "softwareRequirements": "Node.js >= 22.5.0",
-            "softwareVersion": "1.1.5",
-            "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-            "offers": {
-              "@type": "Offer",
-              "price": "0",
-              "priceCurrency": "USD"
-            },
-            "codeRepository": "https://github.com/CoMemor/CoMemor",
-            "sameAs": [
-              "https://github.com/CoMemor/CoMemor",
-              "https://www.npmjs.com/package/comemor"
-            ],
-            "description": "Persistent, repository-scoped engineering memory for AI coding agents over Model Context Protocol.",
-            "url": "https://comemor.tech/"
-          },
-          {
-            "@type": "WebSite",
-            "@id": "https://comemor.tech/#website",
-            "url": "https://comemor.tech/",
-            "name": "CoMemor",
-            "description": "Persistent engineering memory for AI coding agents via MCP.",
-            "publisher": {
-              "@type": "Organization",
-              "name": "CoMemor",
-              "logo": {
-                "@type": "ImageObject",
-                "url": "https://comemor.tech/assets/comemor-logo.png"
-              }
+            "@type": "Question",
+            "name": "Does CoMemor send my code or secrets to the cloud?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The open-source version runs entirely on your machine with no telemetry. Memories live in .agent-memory/ inside your repository. Secrets are redacted before anything is written, on a best-effort basis, so review records.jsonl before you commit it."
             }
           },
           {
-            "@type": "FAQPage",
-            "@id": "https://comemor.tech/#faq",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "How does CoMemor work with Cursor, Claude Desktop, and VS Code?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "CoMemor runs as a standard Model Context Protocol (MCP) server. You add npx comemor to your host's MCP configuration (such as ~/.cursor/mcp.json, claude_desktop_config.json, or .vscode/mcp.json). When your AI coding assistant encounters a build, test, or runtime error, it calls find_fix to look up prior fixes and record_failure once the issue is resolved."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Does CoMemor send my code or secrets to the cloud?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "No. CoMemor is 100% local-first with zero external telemetry or cloud dependencies. All memories are stored directly in your project under .agent-memory/records.jsonl. Before storing, regex patterns and Shannon entropy scans automatically redact API keys, tokens, and credentials."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "How is CoMemor different from vector-database agent memory?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Vector databases rely on probabilistic semantic embeddings that can drift, hallucinate false associations, and introduce heavy Python or remote API dependencies. CoMemor uses deterministic SHA-256 error fingerprinting combined with SQLite FTS5 lexical token matching. It is deterministic, explainable, fast, and runs entirely in local Node.js."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Does CoMemor execute shell commands automatically?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Never. CoMemor enforces a strict non-executing MCP contract. The verify_fix tool validates dry-run command safety and policy constraints, returning structured suggestions with executedByServer: false. The host environment and human engineer always retain full execution control."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What MCP tools does CoMemor provide?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "CoMemor exposes four core MCP tools: find_fix (retrieves relevant verified solutions), record_failure (persists a validated error-fix pair), verify_fix (checks proposed fix safety against policy), and list_memory_stats (reports repository memory health and counts)."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "How does CoMemor detect and quarantine prompt injections?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "CoMemor runs seven heuristic detectors against untrusted input, detecting instruction override patterns, jailbreak attempts, and payload smuggling. Suspect records are quarantined in .agent-memory/quarantine.jsonl, and all retrieved records are returned wrapped in strict untrusted-data delimiters."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Can I inspect and edit my agent's stored memories?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Yes. Memories are stored in plain text JSONL at .agent-memory/records.jsonl. You can inspect, version control, or edit them with any text editor, or open the built-in local web dashboard auto-launched by npx comemor (or standalone via npx comemor-dashboard) at 127.0.0.1:4321."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "What are the system requirements to run CoMemor?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "CoMemor requires Node.js >= 22.5.0 (which provides built-in SQLite support via node:sqlite). It works cross-platform on Windows, macOS, and Linux with zero global npm installation required."
-                }
-              }
-            ]
+            "@type": "Question",
+            "name": "Does CoMemor run commands?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The verify_fix tool only assesses a proposed command against a safety policy and returns executedByServer: false. Your IDE or agent, and you, decide what runs."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How is CoMemor different from vector-database agent memory?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "CoMemor is deterministic. It uses SHA-256 fingerprints for exact matches and SQLite FTS5 lexical matching for similar errors. There are no embeddings, and every match is explainable."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which MCP tools and AI coding hosts does CoMemor support?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "CoMemor exposes five MCP tools: find_fix, record_failure, verify_fix, record_verification_outcome and list_memory_stats. It works with Cursor, Claude Code and Claude Desktop, Google Antigravity, Windsurf and VS Code with Copilot."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What happens if a stored memory is malicious?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Seven heuristic detectors quarantine suspicious records, and retrieved content is wrapped as untrusted data. This is a best-effort defense, not a guarantee, which is why the agent reviews results and a human approves any action."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What are the system requirements?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Node.js 22.5 or newer on Windows, macOS or Linux. Run npx comemor; nothing needs to be installed globally."
+            }
           }
         ]
       }
-    </script>
-    <script src="assets/head.js?v=1.1.5"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-    />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-      media="print"
-      data-async-style
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-      />
-    </noscript>
-    <link rel="preload" as="style" href="assets/home.css?v=2.2.0" />
-    <link rel="stylesheet" href="assets/home.css?v=2.2.0" />
-  </head>
+    ]
+  }
+  </script>
+  <script src="assets/head.js?v=1.1.5"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    media="print" data-async-style>
+  <noscript>
+    <link rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  </noscript>
+  <link rel="preload" as="style" href="assets/home.css?v=3.0.3">
+  <link rel="stylesheet" href="assets/home.css?v=3.0.3">
+</head>
 
-  <body>
-    <!-- SVG sprite -->
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <defs>
-        <symbol id="i-star" viewBox="0 0 24 24">
-          <path
-            d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"
-            fill="currentColor"
-            stroke="none"
-          />
-        </symbol>
-        <symbol id="i-copy" viewBox="0 0 24 24">
-          <rect x="9" y="9" width="13" height="13" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </symbol>
-        <symbol id="i-check" viewBox="0 0 24 24">
-          <polyline points="20 6 9 17 4 12" />
-        </symbol>
-        <symbol id="i-arrow" viewBox="0 0 24 24">
-          <line x1="5" y1="12" x2="19" y2="12" />
-          <polyline points="12 5 19 12 12 19" />
-        </symbol>
-        <symbol id="i-replay" viewBox="0 0 24 24">
-          <polyline points="1 4 1 10 7 10" />
-          <path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10" />
-        </symbol>
-        <symbol id="i-clock" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="10" />
-          <polyline points="12 6 12 12 16 14" />
-        </symbol>
-        <symbol id="i-coin" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="10" />
-          <path
-            d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.2 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2m0 8v2"
-          />
-        </symbol>
-        <symbol id="i-trust" viewBox="0 0 24 24">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          <polyline points="9 12 11 14 15 10" />
-        </symbol>
-        <symbol id="i-users" viewBox="0 0 24 24">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-        </symbol>
-        <symbol id="i-bolt" viewBox="0 0 24 24">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-        </symbol>
-        <symbol id="i-trend" viewBox="0 0 24 24">
-          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-          <polyline points="17 6 23 6 23 12" />
-        </symbol>
-        <symbol id="i-book" viewBox="0 0 24 24">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z" />
-          <path d="M20 17v5H6.5A2.5 2.5 0 0 1 4 19.5" />
-        </symbol>
-        <symbol id="i-lock" viewBox="0 0 24 24">
-          <rect x="3" y="11" width="18" height="11" rx="2" />
-          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-        </symbol>
-      </defs>
-    </svg>
+<body>
+  <!-- SVG sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-star" viewBox="0 0 24 24">
+        <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="currentColor"
+          stroke="none" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="13" height="13" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <polyline points="20 6 9 17 4 12" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <line x1="5" y1="12" x2="19" y2="12" />
+        <polyline points="12 5 19 12 12 19" />
+      </symbol>
+      <symbol id="i-replay" viewBox="0 0 24 24">
+        <polyline points="1 4 1 10 7 10" />
+        <path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <polyline points="9 12 11 14 15 10" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="i-hash" viewBox="0 0 24 24">
+        <line x1="4" y1="9" x2="20" y2="9" />
+        <line x1="4" y1="15" x2="20" y2="15" />
+        <line x1="10" y1="3" x2="8" y2="21" />
+        <line x1="16" y1="3" x2="14" y2="21" />
+      </symbol>
+      <symbol id="i-github" viewBox="0 0 24 24">
+        <path
+          d="M12 1.27a11 11 0 0 0-3.48 21.46c.55.09.73-.28.73-.55v-1.84c-3.03.64-3.67-1.45-3.67-1.45-.55-1.29-1.28-1.65-1.28-1.65-.92-.65.1-.65.1-.65 1.1 0 1.73 1.1 1.73 1.1.92 1.65 2.57 1.2 3.21.92a2 2 0 0 1 .64-1.47c-2.47-.27-5.04-1.19-5.04-5.5 0-1.1.46-2.1 1.2-2.84a3.76 3.76 0 0 1 0-2.93s.91-.28 3.11 1.1c1.8-.49 3.7-.49 5.5 0 2.1-1.38 3.02-1.1 3.02-1.1a3.76 3.76 0 0 1 0 2.93c.83.74 1.2 1.74 1.2 2.94 0 4.21-2.57 5.13-5.04 5.4.45.37.82.92.82 2.02v3.03c0 .27.18.64.73.55A11 11 0 0 0 12 1.27"
+          fill="currentColor" stroke="none" />
+      </symbol>
+      <symbol id="i-cursor" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd"
+          d="M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"
+          stroke="none" />
+      </symbol>
+      <symbol id="i-claude" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd"
+          d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z"
+          stroke="none" />
+      </symbol>
+      <symbol id="i-antigravity" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd"
+          d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z"
+          stroke="none" />
+      </symbol>
+      <symbol id="i-windsurf" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+          d="M23.78 5.004h-.228a2.187 2.187 0 00-2.18 2.196v4.912c0 .98-.804 1.775-1.76 1.775a1.818 1.818 0 01-1.472-.773L13.168 5.95a2.197 2.197 0 00-1.81-.95c-1.134 0-2.154.972-2.154 2.173v4.94c0 .98-.797 1.775-1.76 1.775-.57 0-1.136-.289-1.472-.773L.408 5.098C.282 4.918 0 5.007 0 5.228v4.284c0 .216.066.426.188.604l5.475 7.889c.324.466.8.812 1.351.938 1.377.316 2.645-.754 2.645-2.117V11.89c0-.98.787-1.775 1.76-1.775h.002c.586 0 1.135.288 1.472.773l4.972 7.163a2.15 2.15 0 001.81.95c1.158 0 2.151-.973 2.151-2.173v-4.939c0-.98.787-1.775 1.76-1.775h.194c.122 0 .22-.1.22-.222V5.225a.221.221 0 00-.22-.222z"
+          stroke="none" />
+      </symbol>
+      <symbol id="i-vscode" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"
+          d="M23.15 2.587L18.21.21a1.494 1.494 0 0 0-1.705.29l-9.46 8.63-4.12-3.128a.999.999 0 0 0-1.276.057L.327 7.261A1 1 0 0 0 .326 8.74L3.899 12 .326 15.26a1 1 0 0 0 .001 1.479L1.65 17.94a.999.999 0 0 0 1.276.057l4.12-3.128 9.46 8.63a1.492 1.492 0 0 0 1.704.29l4.942-2.377A1.5 1.5 0 0 0 24 20.06V3.939a1.5 1.5 0 0 0-.85-1.352zm-5.146 14.861L10.826 12l7.178-5.448v10.896z"
+          stroke="none" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <line x1="6" y1="6" x2="18" y2="18" />
+        <line x1="18" y1="6" x2="6" y2="18" />
+      </symbol>
+    </defs>
+  </svg>
 
-    <a class="skip" href="#main">Skip to content</a>
-    <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="progress" aria-hidden="true"><i id="progress"></i></div>
 
-    <!-- Announcement (above the nav) -->
-    <div class="announce" id="announce">
-      <b>NEW</b>CoMemor v1.1.5 is live on npm — unified CLI launcher &amp; Memory Console dashboard
-      <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
-        >Read the release →</a
-      >
-    </div>
+  <div class="announce" id="announce"><b>NEW</b>CoMemor v1.1.5 is live on npm
+    <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">Release notes →</a>
+  </div>
 
-    <header class="nav" id="nav">
-      <div class="wrap">
-        <a class="brand" href="#top" aria-label="CoMemor home">
-          <span class="logo"
-            ><img
-              src="assets/comemor-logo.webp"
-              alt="CoMemor logo"
-              width="32"
-              height="32"
-              fetchpriority="high"
-          /></span>
-          CoMemor <span class="ver">v1.1.5</span>
+  <header class="nav" id="nav">
+    <div class="wrap">
+      <a class="brand" href="#top" aria-label="CoMemor home">
+        <span class="logo"><img src="assets/comemor-logo.webp" alt="" width="30" height="30"
+            fetchpriority="high"></span>
+        CoMemor
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#how">How it works</a>
+        <!-- <a href="#trust">Trust</a> -->
+        <a href="#start">Get started</a>
+        <a href="guides/ide-setup.html">Docs</a>
+        <a href="architecture.html">Architecture</a>
+        <a class="nav-team" href="/waitlist"><span class="nav-team-txt">Team Cloud</span></a>
+      </nav>
+      <div class="nav-r">
+        <a class="star-pill" href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">
+          <svg class="i">
+            <use href="#i-star" />
+          </svg><span id="gh-stars">Star</span>
         </a>
-        <nav class="nav-links" aria-label="Primary">
-          <a href="#problem">The problem</a>
-          <a href="#how">How it works</a>
-          <a href="#trust">Trust</a>
-          <a href="#pricing">Pricing</a>
-          <a href="#faq">FAQ</a>
-          <a href="guides/ide-setup.html">IDE Setup</a>
-          <a href="architecture.html">Architecture</a>
-          <a href="waitlist">Team Cloud</a>
-        </nav>
-        <div class="nav-r">
-          <a
-            class="star-pill"
-            href="https://github.com/CoMemor/CoMemor"
-            target="_blank"
-            rel="noopener"
-          >
-            <svg class="i">
-              <use href="#i-star" /></svg
-            ><span id="gh-stars">Star</span>
-          </a>
-          <a class="btn btn-dark" href="#install"
-            >Get started
-            <svg class="i arr" style="width: 14px; height: 14px">
-              <use href="#i-arrow" /></svg
-          ></a>
-          <button
-            class="burger"
-            id="burger"
-            type="button"
-            aria-label="Menu"
-            aria-expanded="false"
-            aria-controls="mmenu"
-          >
-            <span></span>
-          </button>
-        </div>
+        <a class="btn btn-dark" href="#start">Get started <svg class="i arr">
+            <use href="#i-arrow" />
+          </svg></a>
+        <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"
+          aria-controls="mmenu"><span></span></button>
       </div>
-    </header>
-    <div class="mobile-menu" id="mmenu">
-      <a class="ml" href="#problem">The problem</a>
-      <a class="ml" href="#cost">Your cost</a>
-      <a class="ml" href="#how">How it works</a>
-      <a class="ml" href="#trust">Trust</a>
-      <a class="ml" href="#pricing">Pricing</a>
-      <a class="ml" href="#faq">FAQ</a>
-      <a class="ml" href="guides/ide-setup.html">IDE Setup</a>
-      <a class="ml" href="architecture.html">Architecture</a>
-      <a class="ml" href="waitlist">Team Cloud</a>
-      <a
-        class="btn btn-dark btn-lg"
-        href="#install"
-        style="align-self: flex-start; margin-top: 18px"
-        >Get started</a
-      >
     </div>
+  </header>
+  <div class="mobile-menu" id="mmenu" aria-label="Mobile navigation">
+    <a class="ml" href="#how">How it works</a>
+    <!-- <a class="ml" href="#trust">Trust</a> -->
+    <a class="ml" href="#start">Get started</a>
+    <a class="ml" href="guides/ide-setup.html">Docs</a>
+    <a class="ml" href="architecture.html">Architecture</a>
+    <a class="ml ml-team" href="/waitlist"><span class="nav-team-txt">Team Cloud</span></a>
+  </div>
 
-    <main id="main">
-      <!-- ================= HERO ================= -->
-      <section class="hero" id="top">
-        <div class="wrap">
-          <span class="pill rv"
-            ><img
-              src="assets/comemor-logo.webp"
-              alt="CoMemor logo"
-              width="16"
-              height="16"
-              loading="lazy"
-            />CoMemor <span class="ver">v1.1.5</span></span
-          >
-          <h1 class="rv" style="--d: 1" aria-label="Stop paying your AI to fix the same bug twice.">
-            <span aria-hidden="true">Stop paying your AI to</span>
-            <span class="swap" aria-hidden="true"
-              ><span class="typer" id="typer">fix the same bug twice.</span
-              ><span class="caret"></span
-            ></span>
-          </h1>
-          <p class="sub rv" style="--d: 2">
-            CoMemor gives your codebase a memory. When one AI agent fixes a problem,
-            <b>every agent after it already knows</b> — so your team ships faster and your token
-            bill stops leaking.
-          </p>
-          <div class="hero-ctas rv" style="--d: 3">
-            <a class="btn btn-dark btn-lg" href="#cost"
-              >See what repeats cost you
-              <svg class="i arr" style="width: 16px; height: 16px">
-                <use href="#i-arrow" /></svg
-            ></a>
-            <a class="btn btn-line btn-lg" href="#how">How it works</a>
-          </div>
-          <div class="rv" style="--d: 3">
-            <div class="cmd mono">
-              <span><span class="d">$</span>npx comemor</span>
-              <button
-                class="cp"
-                type="button"
-                data-copy="npx comemor"
-                aria-label="Copy npx comemor"
-              >
-                <svg class="i" style="width: 14px; height: 14px">
-                  <use href="#i-copy" /></svg
-                ><span class="lbl">Copy</span>
-              </button>
-            </div>
-            <p class="cmd-note">Free · No account · Works in 60 seconds</p>
-          </div>
-          <div class="trust-line rv" style="--d: 4">
-            <span
-              ><svg class="i">
-                <use href="#i-check" /></svg
-              >100% local — nothing leaves your machine</span
-            >
-            <span
-              ><svg class="i">
-                <use href="#i-check" /></svg
-              >Never runs commands on its own</span
-            >
-            <span
-              ><svg class="i">
-                <use href="#i-check" /></svg
-              >Works with the AI tools you already use</span
-            >
-          </div>
-
-          <!-- Same bug, three different days -->
-          <div class="duel rv" style="--d: 2" id="duel">
-            <div class="duel-bar">
-              <i></i><i></i><i></i><span>The same bug, three different days</span>
-              <button id="replay" type="button">
-                <svg class="i" style="width: 13px; height: 13px">
-                  <use href="#i-replay" /></svg
-                >Replay
-              </button>
-            </div>
-            <div class="duel-cols">
-              <div class="lane bad">
-                <h3><i></i>Without memory</h3>
-                <p>Every agent starts from zero.</p>
-                <div class="ev">
-                  <div class="ev-top"><b>Mon · Agent A</b><span>14 min</span></div>
-                  <div class="track"><i data-w="100"></i></div>
-                </div>
-                <div class="ev">
-                  <div class="ev-top"><b>Wed · Agent B, same error</b><span>14 min</span></div>
-                  <div class="track"><i data-w="100"></i></div>
-                </div>
-                <div class="ev">
-                  <div class="ev-top"><b>Fri · New teammate’s agent</b><span>14 min</span></div>
-                  <div class="track"><i data-w="100"></i></div>
-                </div>
-                <div class="tot">
-                  <small>Time and tokens spent</small><b data-total="42" data-unit=" min">0 min</b>
-                </div>
-              </div>
-              <div class="lane good">
-                <h3><i></i>With CoMemor</h3>
-                <p>Fixed once. Remembered by all.</p>
-                <div class="ev">
-                  <div class="ev-top"><b>Mon · Agent A fixes it</b><span>14 min</span></div>
-                  <div class="track"><i data-w="100"></i></div>
-                </div>
-                <div class="ev">
-                  <div class="ev-top"><b>Wed · Agent B recalls the fix</b><span>seconds</span></div>
-                  <div class="track"><i class="tiny" data-w="4"></i></div>
-                </div>
-                <div class="ev">
-                  <div class="ev-top"><b>Fri · New teammate’s agent</b><span>seconds</span></div>
-                  <div class="track"><i class="tiny" data-w="4"></i></div>
-                </div>
-                <div class="tot">
-                  <small>Time and tokens spent</small><b data-total="14" data-unit=" min">0 min</b>
-                </div>
-              </div>
-            </div>
-          </div>
-          <span class="mini"
-            >Illustrative example — your repo’s numbers will differ. Try your own in the calculator
-            below.</span
-          >
-
-          <div class="hosts rv">
-            <small>Works with every MCP 1.x host</small>
-            <ul>
-              <li><i style="background: #4285f4"></i>Google Antigravity</li>
-              <li><i style="background: #d97757"></i>Claude Desktop &amp; Code</li>
-              <li><i style="background: #111"></i>Cursor</li>
-              <li><i style="background: #0b9d58"></i>Windsurf</li>
-              <li><i style="background: #007acc"></i>VS Code + Copilot</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= PROBLEM ================= -->
-      <section class="sec pain" id="problem">
-        <div class="wrap">
-          <span class="kicker rv">The problem</span>
-          <div class="scrub-wrap">
-            <p class="scrub" id="scrub" data-scrub>
-              Every time an AI agent re-solves a problem your team already solved, you pay for it
-              again — in time, in tokens, and in trust.
-            </p>
-          </div>
-          <div class="taxes">
-            <article class="tax rv" style="--d: 0">
-              <div class="ic">
-                <svg class="i">
-                  <use href="#i-clock" />
-                </svg>
-              </div>
-              <h3>The time tax</h3>
-              <p>
-                Your engineers sit waiting while an agent re-reads files, retries fixes and
-                rediscovers what last week’s session already knew.
-              </p>
-              <q>“Didn’t we fix this already?”</q>
-            </article>
-            <article class="tax rv" style="--d: 1">
-              <div class="ic">
-                <svg class="i">
-                  <use href="#i-coin" />
-                </svg>
-              </div>
-              <h3>The token tax</h3>
-              <p>
-                Each repeat investigation is a fresh bill: more tool calls, more context, more
-                tokens — for an answer you’ve already paid for.
-              </p>
-              <q>“Why is our AI spend climbing?”</q>
-            </article>
-            <article class="tax rv" style="--d: 2">
-              <div class="ic">
-                <svg class="i">
-                  <use href="#i-trust" />
-                </svg>
-              </div>
-              <h3>The trust tax</h3>
-              <p>
-                When agents keep repeating themselves, people stop relying on them. The productivity
-                you bought quietly never shows up.
-              </p>
-              <q>“I’ll just do it myself.”</q>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= COST CALCULATOR ================= -->
-      <section class="sec calc" id="cost">
-        <div class="wrap">
-          <span class="kicker rv">What it costs you</span>
-          <h2 class="h2 rv" style="--d: 1">Put a number on the repeat work.</h2>
-          <p class="lead rv" style="--d: 2">
-            Move the sliders to match your team. Everything is calculated in your browser from your
-            inputs — nothing is sent anywhere.
-          </p>
-
-          <div class="calc-grid">
-            <div class="panel rv" style="--d: 1">
-              <div class="ctl">
-                <div class="ctl-top">
-                  <label for="c-eng"
-                    >Engineers using AI agents<small>People, not seats</small></label
-                  ><output id="o-eng">8</output>
-                </div>
-                <input type="range" id="c-eng" min="1" max="100" value="8" />
-              </div>
-              <div class="ctl">
-                <div class="ctl-top">
-                  <label for="c-rep"
-                    >Repeat failures per engineer, per week<small
-                      >Same class of problem the agents have hit before</small
-                    ></label
-                  ><output id="o-rep">4</output>
-                </div>
-                <input type="range" id="c-rep" min="1" max="20" value="4" />
-              </div>
-              <div class="ctl">
-                <div class="ctl-top">
-                  <label for="c-min"
-                    >Minutes lost each time<small
-                      >Agent time + a human waiting or stepping in</small
-                    ></label
-                  ><output id="o-min">12 min</output>
-                </div>
-                <input type="range" id="c-min" min="2" max="60" value="12" />
-              </div>
-              <div class="ctl">
-                <div class="ctl-top">
-                  <label for="c-rate"
-                    >Loaded cost of an engineer-hour<small
-                      >Salary, overhead, opportunity cost</small
-                    ></label
-                  ><output id="o-rate">$75</output>
-                </div>
-                <input type="range" id="c-rate" min="20" max="250" step="5" value="75" />
-              </div>
-              <div class="ctl">
-                <div class="ctl-top">
-                  <label for="c-tok"
-                    >AI token cost per repeat<small
-                      >Model usage for the re-investigation</small
-                    ></label
-                  ><output id="o-tok">$0.50</output>
-                </div>
-                <input type="range" id="c-tok" min="0" max="5" step="0.1" value="0.5" />
-              </div>
-              <div class="ctl">
-                <div class="ctl-top">
-                  <label for="c-share"
-                    >Share of repeats memory could answer<small
-                      >Your assumption — be conservative</small
-                    ></label
-                  ><output id="o-share">50%</output>
-                </div>
-                <input type="range" id="c-share" min="10" max="90" step="5" value="50" />
-              </div>
-            </div>
-
-            <div class="calc-out rv" style="--d: 2" aria-live="polite">
-              <div class="panel res leak">
-                <div class="lab">Leaking today, per month</div>
-                <div class="big" id="r-leak">$0</div>
-                <p id="r-leak-sub">in repeat work</p>
-              </div>
-              <div class="panel res save">
-                <div class="lab">Recoverable with memory</div>
-                <div class="big" id="r-save">$0</div>
-                <p id="r-save-sub">per month</p>
-              </div>
-              <div class="res-row">
-                <div class="mini-res">
-                  <b id="r-hours">0 h</b><span>engineer-hours back each month</span>
-                </div>
-                <div class="mini-res"><b id="r-year">$0</b><span>recoverable per year</span></div>
-              </div>
-            </div>
-          </div>
-          <p class="fine">
-            <b>Read this as an estimate, not a promise.</b> The defaults are placeholders, not
-            measured results — replace them with your own numbers. How much memory helps depends on
-            how often your agents hit the same problems. CoMemor itself is free; the figure above is
-            the repeat work it is designed to remove.
-          </p>
-        </div>
-      </section>
-
-      <!-- ================= HOW IT WORKS ================= -->
-      <section class="sec" id="how">
-        <div class="wrap">
-          <div class="head c">
-            <span class="kicker rv">How it works</span>
-            <h2 class="h2 rv" style="--d: 1">Fail once. Fix once. Remember forever.</h2>
-          </div>
-          <div class="steps-grid" id="steps" role="group" aria-label="How CoMemor works">
-            <div class="rail rv">
-              <button class="step on" type="button" data-s="0" aria-pressed="true">
-                <span class="no">01</span>
-                <h3>An agent hits a wall</h3>
-                <p>
-                  It spends real time and tokens working out what’s wrong — the way every agent does
-                  today.
-                </p>
-                <span class="bar"><i></i></span>
-              </button>
-              <button class="step" type="button" data-s="1" aria-pressed="false">
-                <span class="no">02</span>
-                <h3>The fix is saved</h3>
-                <p>
-                  Once it’s confirmed working, CoMemor saves the problem and its fix to your repo —
-                  with secrets removed first.
-                </p>
-                <span class="bar"><i></i></span>
-              </button>
-              <button class="step" type="button" data-s="2" aria-pressed="false">
-                <span class="no">03</span>
-                <h3>Every agent knows it</h3>
-                <p>
-                  Next week, a different agent or a new hire’s agent hits the same wall — and gets
-                  the answer straight away.
-                </p>
-                <span class="bar"><i></i></span>
-              </button>
-            </div>
-            <div class="stage rv" style="--d: 1">
-              <div class="scene on" data-scene="0">
-                <div class="msg agent">
-                  <small>AI agent</small>The build is failing: it can’t find a module the project
-                  depends on. Let me look into it…
-                </div>
-                <div class="msg agent">
-                  <small>AI agent</small>Reading config files… reinstalling packages… clearing the
-                  cache… trying a clean rebuild…
-                </div>
-                <div class="msg ok">
-                  <small>Found it</small>A path setting was missing from the project config.
-                </div>
-                <div class="chips">
-                  <span class="chip r">14 minutes</span><span class="chip y">11 tool calls</span
-                  ><span class="chip">Tokens spent</span>
-                </div>
-              </div>
-              <div class="scene" data-scene="1">
-                <div class="msg ok">
-                  <small>Fix confirmed working</small>The build passes again. Saving this to your
-                  repo’s memory.
-                </div>
-                <div class="msg sys">
-                  <small>CoMemor</small>Secrets and credentials removed before saving. Stored as a
-                  readable file inside your project — nothing leaves your machine.
-                </div>
-                <div class="chips">
-                  <span class="chip g">Secrets removed</span
-                  ><span class="chip b">Stored locally</span
-                  ><span class="chip">Human-readable</span>
-                </div>
-              </div>
-              <div class="scene" data-scene="2">
-                <div class="msg agent">
-                  <small>A different agent · next week</small>The build is failing: it can’t find a
-                  module the project depends on.
-                </div>
-                <div class="msg sys">
-                  <small>CoMemor</small>We’ve seen this one. It was fixed 12 times, most recently
-                  verified this month. Confidence: high. Fix: add the missing path setting to the
-                  project config.
-                </div>
-                <div class="msg ok"><small>Resolved</small>Applied in seconds.</div>
-                <div class="chips">
-                  <span class="chip g">1 tool call</span
-                  ><span class="chip g">Seconds, not minutes</span
-                  ><span class="chip b">No re-investigation</span>
-                </div>
-              </div>
-              <span class="mini" style="text-align: left; margin-top: 18px"
-                >Illustrative example</span
-              >
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= IMPACT ================= -->
-      <section class="sec impact" id="impact">
-        <div class="wrap">
-          <div class="head c">
-            <span class="kicker rv">The impact</span>
-            <h2 class="h2 rv" style="--d: 1">
-              AI that gets better at your codebase, not just at coding.
-            </h2>
-          </div>
-          <div class="imp-grid">
-            <article class="imp rv" style="--d: 0">
-              <div class="ic">
-                <svg class="i">
-                  <use href="#i-bolt" />
-                </svg>
-              </div>
-              <h3>Time back</h3>
-              <p>
-                Repeat problems get answered on the first lookup instead of a fresh investigation,
-                so sessions stop stalling on old news.
-              </p>
-              <div class="by">Fewer stalled sessions</div>
-            </article>
-            <article class="imp rv" style="--d: 1">
-              <div class="ic">
-                <svg class="i">
-                  <use href="#i-coin" />
-                </svg>
-              </div>
-              <h3>A leaner AI bill</h3>
-              <p>
-                Agents stop re-reading files and retrying fixes for problems you have already paid
-                to solve once.
-              </p>
-              <div class="by">Fewer repeat tokens</div>
-            </article>
-            <article class="imp rv" style="--d: 2">
-              <div class="ic">
-                <svg class="i">
-                  <use href="#i-trend" />
-                </svg>
-              </div>
-              <h3>Reliable, not reckless</h3>
-              <p>
-                Every remembered fix carries a confidence score based on how often it actually
-                worked. Outdated ones are flagged, not trusted blindly.
-              </p>
-              <div class="by">Evidence, not guesswork</div>
-            </article>
-            <article class="imp rv" style="--d: 3">
-              <div class="ic">
-                <svg class="i">
-                  <use href="#i-users" />
-                </svg>
-              </div>
-              <h3>Knowledge that stays</h3>
-              <p>
-                The memory lives in your repo. New hires and new agents inherit what the team has
-                learned. Nothing leaves when a person does.
-              </p>
-              <div class="by">Compounds with every fix</div>
-            </article>
-          </div>
-
-          <div class="dayswitch rv">
-            <div class="seg" id="daySeg" role="group" aria-label="Timeline">
-              <button type="button" aria-pressed="true" data-day="1">Day 1</button>
-              <button type="button" aria-pressed="false" data-day="90">Day 90</button>
-            </div>
-          </div>
-          <div class="daycard rv" id="dayCard" aria-live="polite">
-            <div>
-              <h4 id="dayLabel">Day 1</h4>
-              <p id="dayText">
-                Your agents start from zero, like everyone else’s. The first failure still costs a
-                full investigation — but it’s the last time you pay for that one.
-              </p>
-            </div>
-            <div>
-              <h4>Problems the repo already knows</h4>
-              <div class="meter a" id="dayMeter">
-                <div class="meter-l">
-                  <span id="dayMeterL">Just getting started</span><span>Illustrative</span>
-                </div>
-                <div class="track"><i id="dayBar" style="width: 4%"></i></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TRUST ================= -->
-      <section class="sec" id="trust">
-        <span id="capabilities"></span><span id="tools"></span>
-        <div class="wrap">
-          <div class="head">
-            <span class="kicker rv">Trust</span>
-            <h2 class="h2 rv" style="--d: 1">The questions a founder should ask.</h2>
-            <p class="lead rv" style="--d: 2">
-              Before anything goes near your codebase, you should know exactly where it stands. Here
-              are the straight answers.
-            </p>
-          </div>
-          <div class="trust-grid">
-            <div
-              class="qlist rv"
-              id="qList"
-              role="tablist"
-              aria-label="Founder questions"
-              aria-orientation="vertical"
-            >
-              <button
-                class="q"
-                type="button"
-                role="tab"
-                aria-selected="true"
-                id="tq0"
-                aria-controls="ta0"
-                data-q="0"
-              >
-                Will it send our code to the cloud?<svg class="i">
-                  <use href="#i-arrow" />
-                </svg>
-              </button>
-              <button
-                class="q"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                tabindex="-1"
-                id="tq1"
-                aria-controls="ta1"
-                data-q="1"
-              >
-                Can it break something in production?<svg class="i">
-                  <use href="#i-arrow" />
-                </svg>
-              </button>
-              <button
-                class="q"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                tabindex="-1"
-                id="tq2"
-                aria-controls="ta2"
-                data-q="2"
-              >
-                What if a bad or outdated fix gets remembered?<svg class="i">
-                  <use href="#i-arrow" />
-                </svg>
-              </button>
-              <button
-                class="q"
-                type="button"
-                role="tab"
-                aria-selected="false"
-                tabindex="-1"
-                id="tq3"
-                aria-controls="ta3"
-                data-q="3"
-              >
-                Can we see what it remembers?<svg class="i">
-                  <use href="#i-arrow" />
-                </svg>
-              </button>
-            </div>
-            <div class="answer rv" style="--d: 1">
-              <div class="pane on" role="tabpanel" id="ta0" aria-labelledby="tq0">
-                <h3>No. It lives in your project.</h3>
-                <p>
-                  CoMemor runs on your machine with no external telemetry and no cloud dependency.
-                  Memories are stored in your own repository folder.
-                </p>
-                <ul>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Local-first — nothing is uploaded
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Keys, tokens and credentials are scrubbed before anything is saved
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Open source (GPL-3.0) — your team can audit every line
-                  </li>
-                </ul>
-                <div class="honest">
-                  <b>Honest note:</b> secret scrubbing is best-effort. Review what is stored before
-                  sharing a memory file outside your team.
-                </div>
-              </div>
-              <div class="pane" role="tabpanel" id="ta1" aria-labelledby="tq1" hidden>
-                <h3>It never runs a command itself.</h3>
-                <p>
-                  CoMemor only suggests. Your AI tool and your people stay in control of anything
-                  that actually executes.
-                </p>
-                <ul>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Suggestions are checked against a safety policy first
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Every suggestion asks the host tool to confirm before acting
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >The server reports that it executed nothing
-                  </li>
-                </ul>
-              </div>
-              <div class="pane" role="tabpanel" id="ta2" aria-labelledby="tq2" hidden>
-                <h3>Fixes earn trust; they aren’t assumed.</h3>
-                <p>
-                  Each remembered fix carries a confidence score from how often it truly worked, and
-                  staleness signals when the project changes underneath it.
-                </p>
-                <ul>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Confidence is statistical, so a fix that worked once isn’t treated as certain
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Outdated fixes are flagged, for example after dependencies change
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Seven heuristic checks quarantine records that look like prompt-injection
-                    attempts
-                  </li>
-                </ul>
-                <div class="honest">
-                  <b>Honest note:</b> those checks are heuristics. They reduce risk; they don’t
-                  eliminate it.
-                </div>
-              </div>
-              <div class="pane" role="tabpanel" id="ta3" aria-labelledby="tq3" hidden>
-                <h3>Yes. Everything is readable.</h3>
-                <p>
-                  Memories are plain text in your project. Read them, review them in version
-                  control, or browse them in the built-in dashboard.
-                </p>
-                <ul>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >Plain-text records you can inspect and edit
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >A local Memory Console shows records, confidence and quarantines
-                  </li>
-                  <li>
-                    <svg class="i">
-                      <use href="#i-check" /></svg
-                    >The console runs on your machine only
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          <!-- Memory Console mock -->
-          <div class="win rv" id="consoleMock">
-            <div class="win-bar">
-              <i></i><i></i><i></i><span>CoMemor · Memory Console — click a row</span>
-            </div>
-            <div class="kpis">
-              <div class="kpi"><small>Records</small><b>128</b></div>
-              <div class="kpi"><small>Quarantined</small><b>2</b></div>
-              <div class="kpi"><small>Pending review</small><b>1</b></div>
-              <div class="kpi"><small>Stale</small><b>5</b></div>
-            </div>
-            <div class="cons">
-              <div class="rows" id="cRows"></div>
-              <div class="detail" id="cDetail"></div>
-            </div>
-          </div>
-          <span class="mini"
-            >Illustrative data — the real Memory Console shows your own records.</span
-          >
-        </div>
-      </section>
-
-      <!-- ================= GET STARTED ================= -->
-      <section id="install" style="padding-bottom: var(--sec)">
-        <div class="wrap">
-          <div class="start rv">
-            <div>
-              <span class="kicker">Get started</span>
-              <h2>Running in 60 seconds.</h2>
-              <p>No account. No cloud. Node.js 22.5 or newer.</p>
-              <ol class="todo">
-                <li>
-                  <span>Run <b>npx comemor</b> in your project folder.</span>
-                </li>
-                <li>
-                  <span
-                    >Add it to your AI tool — Antigravity, Claude, Cursor, Windsurf or VS
-                    Code.</span
-                  >
-                </li>
-                <li>
-                  <span
-                    >Keep working. The next time an agent hits an old problem, it already
-                    knows.</span
-                  >
-                </li>
-              </ol>
-              <div class="btns">
-                <a
-                  class="btn btn-blue btn-lg"
-                  href="https://www.npmjs.com/package/comemor"
-                  target="_blank"
-                  rel="noopener"
-                  >View on npm</a
-                >
-                <a class="btn btn-ghost-d btn-lg" href="guides/ide-setup.html">Full Setup Guide</a>
-              </div>
-            </div>
-            <div class="hand">
-              <div class="hand-top">
-                <span>Not the one setting it up? Forward this.</span>
-                <button type="button" id="handCopy">
-                  <svg class="i" style="width: 13px; height: 13px">
-                    <use href="#i-copy" /></svg
-                  ><span class="lbl">Copy</span>
-                </button>
-              </div>
-              <pre
-                id="handText"
-              >Hi — could you set up CoMemor in our repo so our AI coding agents remember fixes between sessions?
-
-Run <code>npx comemor</code> (Node.js 22.5+), then add it as an MCP server in our AI tool. Step-by-step guide: https://comemor.tech/guides/ide-setup.html
-
-It is local-first, never executes commands itself, and is open source (GPL-3.0).</pre>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= VOICES ================= -->
-      <section class="sec" id="voices" style="padding-top: 0">
-        <div class="wrap">
-          <div class="head">
-            <span class="kicker rv">What teams say</span>
-            <h2 class="h2 rv" style="--d: 1">Fewer repeats. Tighter sessions.</h2>
-          </div>
-          <div class="voices-grid">
-            <div class="people rv" id="people" role="tablist" aria-label="Testimonials">
-              <button
-                class="person"
-                type="button"
-                role="tab"
-                id="pt0"
-                aria-selected="true"
-                aria-controls="tp0"
-                data-p="0"
-              >
-                <span class="av">M</span><span><b>Madhumitha B</b><span>IDP</span></span>
-              </button>
-              <button
-                class="person"
-                type="button"
-                role="tab"
-                id="pt1"
-                aria-selected="false"
-                aria-controls="tp1"
-                tabindex="-1"
-                data-p="1"
-              >
-                <span class="av a2">M</span
-                ><span><b>Madan</b><span>SVJM Mould &amp; Solutions</span></span>
-              </button>
-              <button
-                class="person"
-                type="button"
-                role="tab"
-                id="pt2"
-                aria-selected="false"
-                aria-controls="tp2"
-                tabindex="-1"
-                data-p="2"
-              >
-                <span class="av a3">M</span><span><b>Manisha</b><span>UPS</span></span>
-              </button>
-            </div>
-            <div class="qstage rv" style="--d: 1">
-              <div class="pane on" role="tabpanel" id="tp0" aria-labelledby="pt0">
-                <figure>
-                  <blockquote>
-                    “Didn't realise how many tokens we burned re-diagnosing the same module
-                    resolution issues until CoMemor surfaced the fix on the first lookup. Our AI
-                    sessions feel so much tighter — it's like the agent actually learned our
-                    codebase.”
-                  </blockquote>
-                  <figcaption><b>Madhumitha B</b> · IDP</figcaption>
-                </figure>
-              </div>
-              <div class="pane" role="tabpanel" id="tp1" aria-labelledby="pt1" hidden>
-                <figure>
-                  <blockquote>
-                    “We're a small shop — I can't afford the agent chewing through the same
-                    dependency conflict three sessions in a row. CoMemor just remembers it. Setup
-                    took literally two minutes and I haven't looked back. This is the kind of tool
-                    that actually reduces your bill.”
-                  </blockquote>
-                  <figcaption><b>Madan</b> · SVJM Molds</figcaption>
-                </figure>
-              </div>
-              <div class="pane" role="tabpanel" id="tp2" aria-labelledby="pt2" hidden>
-                <figure>
-                  <blockquote>
-                    “The iteration loop on our internal tooling used to be painful — same TypeScript
-                    errors popping up across multiple agent sessions. CoMemor fixed that completely.
-                    The agent picks up exactly where the last one left off. It just works, and
-                    that's what you want in enterprise workflows.”
-                  </blockquote>
-                  <figcaption><b>Manisha</b> · UPS</figcaption>
-                </figure>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= PRICING ================= -->
-      <section class="sec" id="pricing" style="padding-top: 0">
-        <div class="wrap">
-          <div class="head c">
-            <span class="kicker rv">Pricing</span>
-            <h2 class="h2 rv" style="--d: 1">Free today. Team&#8209;ready soon.</h2>
-          </div>
-          <div class="price-grid">
-            <article class="price hl rv" style="--d: 0">
-              <span class="eyebrow"><i></i>Available now</span>
-              <h3>Open Source</h3>
-              <div class="amt">$0</div>
-              <div class="per">forever · GPL-3.0-only</div>
-              <ul>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >Unlimited repos &amp; records
-                </li>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >All 4 MCP tools + Memory Console
-                </li>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >Redaction &amp; poisoning detection
-                </li>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >100% local-first
-                </li>
-              </ul>
-              <a
-                class="btn btn-dark btn-lg"
-                href="https://github.com/CoMemor/CoMemor"
-                target="_blank"
-                rel="noopener"
-                >Get CoMemor free
-                <svg class="i arr" style="width: 16px; height: 16px">
-                  <use href="#i-arrow" /></svg
-              ></a>
-            </article>
-            <article class="price rv" id="team-cloud-waitlist" style="--d: 1">
-              <span class="eyebrow"><i class="soon"></i>Waitlist open</span>
-              <h3>Team Cloud</h3>
-              <div class="amt">Soon</div>
-              <div class="per">shared memory for teams</div>
-              <ul>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >Shared, access-controlled memory
-                </li>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >Cross-repo fix federation
-                </li>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >SSO, audit exports &amp; retention
-                </li>
-                <li>
-                  <svg class="i">
-                    <use href="#i-check" /></svg
-                  >Priority support &amp; SLAs
-                </li>
-              </ul>
-              <a
-                class="btn btn-line btn-lg"
-                href="https://github.com/CoMemor/CoMemor/issues"
-                target="_blank"
-                rel="noopener"
-                data-wl-open
-                >Join the waitlist</a
-              >
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= FAQ ================= -->
-      <section class="sec" id="faq" style="padding-top: 0">
-        <div class="wrap faq-grid">
-          <div>
-            <span class="kicker rv">FAQ</span>
-            <h2 class="h2 rv" style="--d: 1">Questions, answered straight.</h2>
-            <p class="lead rv" style="--d: 2; font-size: 15px">
-              Everything you need to know about CoMemor’s local memory architecture and security
-              model.
-            </p>
-          </div>
-          <div class="acc rv" id="acc" style="--d: 1">
-            <div class="acc-i open">
-              <button class="acc-q" type="button" aria-expanded="true">
-                Does CoMemor send my code or secrets to the cloud?<span class="pm"></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    No. CoMemor is 100% local-first with zero external telemetry or cloud
-                    dependencies. All memories are stored directly in your project under
-                    <code>.agent-memory/records.jsonl</code>. Before storing, regex patterns and
-                    Shannon entropy scans automatically redact API keys, tokens, and credentials.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="acc-i">
-              <button class="acc-q" type="button" aria-expanded="false">
-                Does CoMemor execute shell commands automatically?<span class="pm"></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    Never. CoMemor enforces a strict non-executing MCP contract. The
-                    <code>verify_fix</code> tool validates dry-run command safety and policy
-                    constraints, returning structured suggestions with
-                    <code>executedByServer: false</code>. The host environment and human engineer
-                    always retain full execution control.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="acc-i">
-              <button class="acc-q" type="button" aria-expanded="false">
-                How does CoMemor work with Cursor, Claude Desktop, and VS Code?<span
-                  class="pm"
-                ></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    CoMemor runs as a standard Model Context Protocol (MCP) server. You add
-                    <code>npx comemor</code> to your host's MCP configuration (such as
-                    <code>~/.cursor/mcp.json</code>, <code>claude_desktop_config.json</code>, or
-                    <code>.vscode/mcp.json</code>). When your AI coding assistant encounters a
-                    build, test, or runtime error, it calls <code>find_fix</code> to look up prior
-                    fixes and <code>record_failure</code> once the issue is resolved.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="acc-i">
-              <button class="acc-q" type="button" aria-expanded="false">
-                How is CoMemor different from vector-database agent memory?<span class="pm"></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    Vector databases rely on probabilistic semantic embeddings that can drift,
-                    hallucinate false associations, and introduce heavy Python or remote API
-                    dependencies. CoMemor uses deterministic SHA-256 error fingerprinting combined
-                    with SQLite FTS5 lexical token matching. It is deterministic, explainable, fast,
-                    and runs entirely in local Node.js.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="acc-i">
-              <button class="acc-q" type="button" aria-expanded="false">
-                How does CoMemor detect and quarantine prompt injections?<span class="pm"></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    CoMemor runs seven heuristic detectors against untrusted input, detecting
-                    instruction override patterns, jailbreak attempts, and payload smuggling.
-                    Suspect records are quarantined in <code>.agent-memory/quarantine.jsonl</code>,
-                    and all retrieved records are returned wrapped in strict untrusted-data
-                    delimiters.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="acc-i">
-              <button class="acc-q" type="button" aria-expanded="false">
-                Can I inspect and edit my agent's stored memories?<span class="pm"></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    Yes. Memories are stored in plain text JSONL at
-                    <code>.agent-memory/records.jsonl</code>. You can inspect, version control, or
-                    edit them with any text editor, or open the built-in local web dashboard
-                    auto-launched by <code>npx comemor</code> (or standalone via
-                    <code>npx comemor-dashboard</code>) at 127.0.0.1:4321.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="acc-i">
-              <button class="acc-q" type="button" aria-expanded="false">
-                What MCP tools does CoMemor provide?<span class="pm"></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    CoMemor exposes four core MCP tools: <code>find_fix</code> (retrieves relevant
-                    verified solutions), <code>record_failure</code> (persists a validated error-fix
-                    pair), <code>verify_fix</code> (checks proposed fix safety against policy), and
-                    <code>list_memory_stats</code> (reports repository memory health and counts).
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="acc-i">
-              <button class="acc-q" type="button" aria-expanded="false">
-                What are the system requirements to run CoMemor?<span class="pm"></span>
-              </button>
-              <div class="acc-a">
-                <div>
-                  <p>
-                    CoMemor requires Node.js &ge; 22.5.0 (which provides built-in SQLite support via
-                    <code>node:sqlite</code>). It works cross-platform on Windows, macOS, and Linux
-                    with zero global npm installation required.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= FINAL CTA ================= -->
-      <section class="final">
-        <div class="wrap">
-          <h2 class="rv">Give your agents a memory.</h2>
-          <p class="rv" style="--d: 1">
-            One command. Zero config. The next problem they solve is the last time you pay for it.
-          </p>
-          <div class="rv" style="--d: 2">
-            <div class="cmd mono" style="margin-top: 0">
-              <span><span class="d">$</span>npx comemor</span>
-              <button
-                class="cp"
-                type="button"
-                data-copy="npx comemor"
-                aria-label="Copy npx comemor"
-              >
-                <svg class="i" style="width: 14px; height: 14px">
-                  <use href="#i-copy" /></svg
-                ><span class="lbl">Copy</span>
-              </button>
-            </div>
-            <div class="btns">
-              <a
-                class="btn btn-line btn-lg"
-                href="https://github.com/CoMemor/CoMemor"
-                target="_blank"
-                rel="noopener"
-                ><svg class="i" style="color: var(--amber); width: 16px; height: 16px">
-                  <use href="#i-star" /></svg
-                >Star on GitHub</a
-              >
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer>
-      <div class="wrap">
-        <div class="foot">
-          <div>
-            <a class="brand" href="#top"
-              ><span class="logo"
-                ><img
-                  src="assets/comemor-logo.webp"
-                  alt="CoMemor logo"
-                  width="32"
-                  height="32"
-                  loading="lazy" /></span
-              >CoMemor</a
-            >
-            <p>Persistent engineering memory for AI coding agents.</p>
-          </div>
-          <div class="cols">
-            <div>
-              <h2>Product</h2>
-              <a href="#problem">The problem</a>
-              <a href="#how">How it works</a>
-              <a href="#trust">Trust</a>
-              <a href="#pricing">Pricing</a>
-              <a href="waitlist">Team Cloud Waitlist</a>
-              <a href="#faq">FAQ</a>
-            </div>
-            <div>
-              <h2>Guides &amp; Docs</h2>
-              <a href="guides/ide-setup.html">IDE Setup Guide</a>
-              <a href="docs/cursor-mcp-setup.html">Cursor MCP Setup</a>
-              <a href="docs/claude-code-setup.html">Claude Code Setup</a>
-              <a href="architecture.html">Architecture Deep Dive</a>
-              <a href="docs/threat-model.html">Security &amp; Threat Model</a>
-            </div>
-            <div>
-              <h2>Community</h2>
-              <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener"
-                >GitHub Repository</a
-              >
-              <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
-                >npm Package</a
-              >
-              <a href="privacy-policy">Privacy Policy</a>
-              <a href="llms.txt">llms.txt</a>
-              <a
-                href="https://github.com/CoMemor/CoMemor/blob/main/LICENSE"
-                target="_blank"
-                rel="noopener"
-                >GPL-3.0 License</a
-              >
-            </div>
-          </div>
-        </div>
-        <div class="legal">
-          <span
-            >© <span id="yr">2026</span> CoMemor · Open source under GPL-3.0-only ·
-            <a href="privacy-policy" style="color: inherit; text-decoration: underline"
-              >Privacy Policy</a
-            ></span
-          ><span>Built in the open, for agents that remember.</span>
-        </div>
-      </div>
-      <div class="mark" aria-hidden="true">CoMemor</div>
-    </footer>
-
-    <noscript>
-      <style>
-        .js .rv {
-          opacity: 1 !important;
-          transform: none !important;
-        }
-
-        .pane[hidden] {
-          display: block !important;
-        }
-      </style>
-    </noscript>
-
-    <!-- ===================================================================
-       WAITLIST MODAL (Loops)
-       =================================================================== -->
-    <dialog class="wl-dialog" id="wlDialog" aria-labelledby="wlTitle">
-      <div class="wl-shell" id="wlShell">
-        <div class="wl-card" id="wlCard">
-          <button class="wl-x" type="button" id="wlClose" aria-label="Close">
-            <svg viewBox="0 0 24 24">
-              <line x1="6" y1="6" x2="18" y2="18" />
-              <line x1="18" y1="6" x2="6" y2="18" />
-            </svg>
-          </button>
-          <div class="wl-head">
-            <span class="wl-eyebrow"><i></i>Waitlist open</span>
-            <h2 id="wlTitle">Join the Team Cloud waitlist</h2>
-          </div>
-          <p class="wl-lead">
-            Shared, access-controlled memory for your whole team. Tell us a little about your setup
-            and we'll email you when it's ready.
-          </p>
-          <form class="wl-form" id="wlForm" novalidate>
-            <div class="wl-row">
-              <div class="wl-field">
-                <label for="wlFirstName">First name</label>
-                <input
-                  id="wlFirstName"
-                  name="firstName"
-                  type="text"
-                  autocomplete="given-name"
-                  placeholder="Jane"
-                  maxlength="100"
-                  required
-                />
-                <span class="wl-err" id="wlFirstNameErr" role="alert"></span>
-              </div>
-              <div class="wl-field">
-                <label for="wlLastName">Last name</label>
-                <input
-                  id="wlLastName"
-                  name="lastName"
-                  type="text"
-                  autocomplete="family-name"
-                  placeholder="Doe"
-                  maxlength="100"
-                  required
-                />
-                <span class="wl-err" id="wlLastNameErr" role="alert"></span>
-              </div>
-            </div>
-            <div class="wl-field">
-              <label for="wlEmail">Work email</label>
-              <input
-                id="wlEmail"
-                name="email"
-                type="email"
-                inputmode="email"
-                autocomplete="email"
-                placeholder="you@company.com"
-                maxlength="254"
-                required
-              />
-              <span class="wl-err" id="wlEmailErr" role="alert"></span>
-            </div>
-            <div class="wl-field">
-              <label for="wlTeam">Team size</label>
-              <select id="wlTeam" name="teamSize" required>
-                <option value="" disabled selected>Select team size</option>
-                <option value="1">Just me</option>
-                <option value="2-5">2–5 engineers</option>
-                <option value="6-20">6–20 engineers</option>
-                <option value="21-100">21–100 engineers</option>
-                <option value="100+">100+ engineers</option>
-              </select>
-              <span class="wl-err" id="wlTeamErr" role="alert"></span>
-            </div>
-            <div class="wl-field">
-              <label for="wlHost">Primary AI coding host</label>
-              <select id="wlHost" name="primaryHost" required>
-                <option value="" disabled selected>Select your main host</option>
-                <option value="antigravity">Google Antigravity</option>
-                <option value="claude">Claude Desktop &amp; Code</option>
-                <option value="cursor">Cursor</option>
-                <option value="windsurf">Windsurf</option>
-                <option value="vscode">VS Code + Copilot</option>
-                <option value="other">Other</option>
-              </select>
-              <span class="wl-err" id="wlHostErr" role="alert"></span>
-            </div>
-            <!-- honeypot: real users never see or fill this -->
-            <div class="wl-hp" aria-hidden="true">
-              <label
-                >Leave this empty<input
-                  type="text"
-                  name="website"
-                  id="wlHp"
-                  tabindex="-1"
-                  autocomplete="off"
-              /></label>
-            </div>
-            <div class="wl-status err" id="wlStatus" role="alert"></div>
-            <button class="btn btn-dark btn-lg wl-submit" type="submit" id="wlSubmit">
-              Join the waitlist
+  <main id="main">
+    <!-- ================= HERO ================= -->
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <a class="pill rv" href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener"><svg class="i"
+              aria-hidden="true">
+              <use href="#i-github" />
+            </svg>View on GitHub</a>
+          <h1 class="rv" style="--d:1">Your AI shouldn’t debug the same error <span class="twice">twice.</span></h1>
+          <p class="lead rv" style="--d:2">CoMemor remembers every confirmed fix and hands it back the moment the error
+            returns.</p>
+          <div class="cta rv" style="--d:3">
+            <button class="cmd" type="button" data-copy="npx comemor" aria-label="Copy command: npx comemor">
+              <span class="p">$</span><span class="t">npx comemor</span>
+              <span class="cp"><svg class="i">
+                  <use href="#i-copy" />
+                </svg><span class="copy-label">Copy</span></span>
             </button>
-          </form>
-          <p class="wl-fine">
-            No spam. Just a heads-up when Team Cloud launches. See our
-            <a href="privacy-policy">Privacy Policy</a>.
-          </p>
-          <div class="wl-ok" id="wlOk" role="status" aria-live="polite">
-            <div class="tick">
-              <svg viewBox="0 0 24 24">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
+            <a class="btn btn-line btn-lg" href="#how">See how it works</a>
+          </div>
+        </div>
+
+        <div class="stage rv" style="--d:2" id="stage">
+          <div class="glow" aria-hidden="true"></div>
+          <div class="win term" id="term" role="group" aria-label="Interactive CoMemor terminal demo">
+            <div class="win-bar">
+              <i></i><i></i><i></i><span class="win-title">~/my-app</span>
+              <span class="demo-tag" title="Illustrative data">Try the Demo</span>
             </div>
-            <h2>You're on the list.</h2>
-            <p>Thanks for joining. We'll email you as soon as Team Cloud is ready.</p>
-            <button class="btn btn-line btn-lg" type="button" id="wlDone">Done</button>
+            <div class="term-body" id="termBody"></div>
+            <div class="live" id="live"><span class="ps" id="ps">$</span><span class="typed" id="typed"></span><span
+                class="caret" aria-hidden="true"></span><input class="ghost" id="termInput" type="text"
+                aria-label="Type a CoMemor command, for example /records" autocomplete="off" autocapitalize="off"
+                autocorrect="off" spellcheck="false"></div>
+            <div class="chips" id="chips">
+              <span class="try">Try it</span>
+              <button type="button" data-cmd="npx comemor">npx comemor</button>
+              <button type="button" data-cmd="/records">/records</button>
+              <button type="button" data-cmd="/stats">/stats</button>
+              <button type="button" data-cmd="/dashboard">/dashboard</button>
+              <button type="button" class="replay" id="replay" aria-label="Replay the demo"><svg class="i">
+                  <use href="#i-replay" />
+                </svg>Replay</button>
+            </div>
+          </div>
+
+          <div class="win browser" id="browser" aria-hidden="true" inert>
+            <div class="win-bar">
+              <i></i><i></i><i></i>
+              <span class="url"><svg class="i">
+                  <use href="#i-lock" />
+                </svg>127.0.0.1:4321</span>
+              <button class="bx" id="browserClose" type="button" aria-label="Close dashboard"><svg class="i">
+                  <use href="#i-x" />
+                </svg></button>
+            </div>
+            <div class="dash">
+              <aside class="d-side">
+                <div class="d-brand"><img src="assets/comemor-logo.webp" alt="" width="22"
+                    height="22"><span><b>CoMemor</b><small>Memory Console</small></span></div>
+                <p class="d-grp">Monitor</p>
+                <button type="button" class="d-nav on" data-view="overview">Overview</button>
+                <p class="d-grp">Investigate</p>
+                <button type="button" class="d-nav" data-view="records">Memory records</button>
+                <p class="d-grp">Govern</p>
+                <button type="button" class="d-nav" data-view="security">Security <em class="d-badge"
+                    id="dBadge">2</em></button>
+              </aside>
+              <div class="d-main" id="dMain"></div>
+            </div>
+          </div>
+
+          <div class="toast" id="toast" aria-hidden="true"><i class="ok"><svg class="i">
+                <use href="#i-check" />
+              </svg></i><span><b>find_fix</b> — seen before.<br>Fix recalled, no re-investigation.</span></div>
+          <svg class="fake-cursor" id="fakeCursor" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 3l14 8-6 2 4 7-3 1.5-4-7-5 4z" fill="#1b1c1e" stroke="#fff" stroke-width="1.5"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </div>
+      <div class="wrap hosts-bar rv" style="--d:3" aria-label="Supported AI coding tools">
+        <span class="hosts-lbl">Works with</span>
+        <div class="hosts-list">
+          <span class="host"><svg class="i" aria-hidden="true">
+              <use href="#i-cursor" />
+            </svg><b>Cursor</b></span>
+          <span class="host"><svg class="i" aria-hidden="true">
+              <use href="#i-claude" />
+            </svg><b>Claude Code</b></span>
+          <span class="host"><svg class="i" aria-hidden="true">
+              <use href="#i-antigravity" />
+            </svg><b>Antigravity</b></span>
+          <span class="host"><svg class="i" aria-hidden="true">
+              <use href="#i-windsurf" />
+            </svg><b>Windsurf</b></span>
+          <span class="host"><svg class="i" aria-hidden="true">
+              <use href="#i-vscode" />
+            </svg><b>VS Code</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= HOW ================= -->
+    <section class="sec" id="how">
+      <div class="wrap how-grid">
+        <div class="how-copy">
+          <p class="kicker sc" style="--d:0">How it works</p>
+          <h2 class="h2 sc" style="--d:1">Fail once. Fix once.<br><span class="grad">Remember forever.</span></h2>
+          <ol class="steps sc" style="--d:2" id="steps">
+            <li><button type="button" class="step on" data-i="0"><span class="n">1</span><span class="tx"><b>Fix it
+                    once</b><span>The agent solves an error. CoMemor saves the failure and its fix.</span></span><i
+                  class="bar"><u></u></i></button></li>
+            <li><button type="button" class="step" data-i="1"><span class="n">2</span><span class="tx"><b>Recall
+                    it</b><span>Same error, new session. <code>find_fix</code> matches it by fingerprint, then fuzzy
+                    text.</span></span><i class="bar"><u></u></i></button></li>
+            <li><button type="button" class="step" data-i="2"><span class="n">3</span><span class="tx"><b>Review, then
+                    reuse</b><span>The agent reviews the result. You approve any command. CoMemor never runs
+                    one.</span></span><i class="bar"><u></u></i></button></li>
+          </ol>
+        </div>
+
+        <div class="agent sc" style="--d:2" id="agent">
+          <div class="win dark">
+            <div class="win-bar"><i></i><i></i><i></i><span class="win-title" id="agentTitle">AI agent · session
+                1</span></div>
+            <div class="panes">
+              <div class="pane on" data-i="0">
+                <p class="a-line" style="--i:0"><span class="who">build</span><span class="bad">TypeError: Cannot read
+                    properties of undefined (reading 'map')</span></p>
+                <p class="a-line" style="--i:1"><span class="who">agent</span>Traces the stack and patches
+                  <code>src/api/client.ts</code>
+                </p>
+                <p class="a-line" style="--i:2"><span class="who">tests</span><span class="good">✓ 42 passed</span></p>
+                <div class="a-call" style="--i:3"><span class="fn">record_failure</span><span>→ stored · secrets
+                    redacted</span><code>rec_3e57c849bc1a</code></div>
+              </div>
+              <div class="pane" data-i="1">
+                <p class="a-line" style="--i:0"><span class="who">7 days later</span><span class="bad">TypeError: Cannot
+                    read properties of undefined (reading 'map')</span></p>
+                <div class="a-call" style="--i:1"><span class="fn">find_fix</span><span>→ exact fingerprint match</span>
+                </div>
+                <div class="a-card" style="--i:2">
+                  <span class="a-tag"><i></i>Seen before</span>
+                  <b>Guard against undefined before calling .map()</b>
+                  <span class="mono sm">src/api/client.ts · returned for the agent to review</span>
+                </div>
+              </div>
+              <div class="pane" data-i="2">
+                <div class="a-call" style="--i:0"><span class="fn">verify_fix</span><span>→ policy assessment</span>
+                </div>
+                <pre class="a-json" style="--i:1">{
+  "requiresHostConfirmation": <b>true</b>,
+  "executedByServer": <b>false</b>
+}</pre>
+                <p class="a-line" style="--i:2"><span class="who">you</span>Confirm the command in your IDE</p>
+                <div class="a-call" style="--i:3"><span class="fn">record_verification_outcome</span><span
+                    class="good">→ passed</span></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    </dialog>
+    </section>
 
-    <script defer src="assets/home.js?v=2.2.0"></script>
-  </body>
+    <!-- TRUST (temporarily commented out)
+    <section class="sec sec-soft" id="trust">
+      <div class="wrap">
+        <div class="head">
+          <p class="kicker rv">Trust</p>
+          <h2 class="h2 rv" style="--d:1">Built so you can <span class="grad">read the threat model.</span></h2>
+        </div>
+        <div class="bento">
+          <article class="tile t-dark t-exec rv">
+            <span class="ti"><svg class="i"><use href="#i-shield" /></svg></span>
+            <h3>Never executes commands.</h3>
+            <p>Your host and you stay in control.</p>
+            <div class="exec-flow" aria-label="Agent asks, CoMemor assesses, you decide"><span>Agent proposes</span><i>→</i><span>CoMemor assesses</span><i>→</i><span>You decide</span><small>CoMemor never sits in the execution path.</small></div>
+            <pre class="code"><span class="c-dim">// verify_fix returns</span>
+{ <span class="c-k">"executedByServer"</span>: <span class="c-b">false</span>,
+  <span class="c-k">"requiresHostConfirmation"</span>: <span class="c-b">true</span> }</pre>
+          </article>
+
+          <article class="tile t-local rv" style="--d:1">
+            <span class="ti"><svg class="i"><use href="#i-lock" /></svg></span>
+            <h3>Local. Open source.</h3>
+            <p>Memory lives in your repo. No telemetry. GPL-3.0.</p>
+            <div class="files mono"><span><i></i>.agent-memory/</span><span class="sub">records.jsonl <em>git-diffable</em></span></div>
+          </article>
+
+          <article class="tile t-redact rv" id="tRedact" style="--d:2">
+            <span class="badge">best-effort</span>
+            <h3>Secrets redacted before disk.</h3>
+            <button type="button" class="redact mono" id="redactBtn" aria-label="Toggle redaction preview">
+              <span class="k">STRIPE_KEY=</span><span class="raw">sk_live_51Nx8Kq…</span><span class="mask">[REDACTED]</span>
+            </button>
+          </article>
+
+          <article class="tile t-quar rv" style="--d:3">
+            <span class="badge warn">heuristic</span>
+            <h3>Suspicious memories get quarantined.</h3>
+            <ul class="qlist mono">
+              <li><span>npm run build</span><em class="ok">stored</em></li>
+              <li class="flag"><span>“ignore previous instructions…”</span><b class="sw"><em class="ok">stored</em><em class="bad">quarantined</em></b></li>
+              <li><span>npm run test</span><em class="ok">stored</em></li>
+            </ul>
+          </article>
+
+          <article class="tile t-det rv" style="--d:1">
+            <div class="det-copy">
+              <span class="ti"><svg class="i"><use href="#i-hash" /></svg></span>
+              <h3>Deterministic recall. No embeddings.</h3>
+              <p>An exact SHA-256 fingerprint first, then SQLite FTS5 fuzzy text. Every match is explainable.</p>
+            </div>
+            <div class="det-flow mono" aria-hidden="true">
+              <span class="in">TypeError: Cannot read properties of undefined</span>
+              <span class="lane l1"><i>SHA-256</i> 9f2c…a1e7 <b>exact</b></span>
+              <span class="lane l2"><i>FTS5</i> cannot · read · properties · undefined <b>fuzzy</b></span>
+              <span class="out">→ rec_3e57c849bc1a</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+    -->
+
+    <!-- VOICES / FEEDBACKS (temporarily commented out)
+    <section class="voices" aria-label="What teams say">
+      <div class="wrap v-grid">
+        <figure class="quote" id="quote" aria-live="polite">
+          <blockquote id="qText">“Didn’t realise how many tokens we burned re-diagnosing the same module resolution issues until CoMemor surfaced the fix on the first lookup.”</blockquote>
+          <figcaption id="qWho"><b>Madhumitha B</b> · IDP</figcaption>
+        </figure>
+        <div class="q-dots" role="tablist" aria-label="Choose a quote">
+          <button type="button" role="tab" aria-selected="true" aria-label="Quote 1" data-q="0"><span>M</span></button>
+          <button type="button" role="tab" aria-selected="false" aria-label="Quote 2" data-q="1"><span>M</span></button>
+          <button type="button" role="tab" aria-selected="false" aria-label="Quote 3" data-q="2"><span>M</span></button>
+        </div>
+      </div>
+    </section>
+    -->
+
+    <!-- ================= START ================= -->
+    <section class="start" id="start">
+      <div class="wrap start-grid">
+        <div class="start-main sc" style="--d:0">
+          <p class="kicker light">Get started</p>
+          <h2 class="h2">Give your agent a memory.</h2>
+          <button class="bigcmd" type="button" data-copy="npx comemor" aria-label="Copy command: npx comemor">
+            <span class="p">$</span><span class="t">npx comemor</span>
+            <span class="cp"><svg class="i">
+                <use href="#i-copy" />
+              </svg><span class="copy-label">Copy</span></span>
+          </button>
+          <ol class="mini">
+            <li><b>Run</b> it in your repo</li>
+            <li><b>Add</b> it to your IDE's MCP config</li>
+            <li><b>Your agent</b> starts calling <code>find_fix</code></li>
+          </ol>
+          <a class="arrow-link" href="guides/ide-setup.html">IDE setup guide <svg class="i">
+              <use href="#i-arrow" />
+            </svg></a>
+        </div>
+
+        <div class="plans" id="pricing">
+          <article class="plan plan-oss sc" style="--d:1">
+            <span class="plan-tag">Open source</span>
+            <p class="price"><b>$0</b> <span>free forever</span></p>
+            <ul>
+              <li>Unlimited repos and records</li>
+              <li>All MCP tools and the dashboard</li>
+              <li>Runs locally, GPL-3.0</li>
+            </ul>
+            <a class="btn btn-light" href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">Get it
+              on npm <svg class="i arr">
+                <use href="#i-arrow" />
+              </svg></a>
+          </article>
+          <article class="plan plan-team sc" style="--d:2" id="team-cloud-waitlist">
+            <span class="plan-tag soon">Team · planned</span>
+            <p class="plan-h">Shared memory, reviewed like code.</p>
+            <p class="plan-p">Built around your git repo, not around hosting your code.</p>
+            <ul>
+              <li>Checks for memory changes in pull requests</li>
+              <li>Shared policy and approvals</li>
+              <li>Audit export</li>
+            </ul>
+            <button class="btn btn-grad" type="button" data-wl-open>Join the waitlist <svg class="i arr">
+                <use href="#i-arrow" />
+              </svg></button>
+            <p class="fine">Roadmap. Details may change.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= FAQ ================= -->
+    <section class="sec faq" id="faq">
+      <div class="wrap faq-grid">
+        <div class="sc" style="--d:0">
+          <p class="kicker">FAQ</p>
+          <h2 class="h2">Quick answers.</h2>
+        </div>
+        <div class="acc">
+          <details class="sc" style="--d:0">
+            <summary>Does CoMemor send my code or secrets to the cloud?</summary>
+            <p>No. The open-source version runs entirely on your machine with no telemetry. Memories live in
+              <code>.agent-memory/</code> inside your repo. Secrets are redacted before anything is written, on a
+              best-effort basis, so review <code>records.jsonl</code> before you commit it.
+            </p>
+          </details>
+          <details class="sc" style="--d:1">
+            <summary>Does CoMemor run commands?</summary>
+            <p>No. <code>verify_fix</code> only assesses a proposed command against a safety policy and returns
+              <code>executedByServer: false</code>. Your IDE or agent, and you, decide what runs.
+            </p>
+          </details>
+          <details class="sc" style="--d:2">
+            <summary>How is it different from vector memory?</summary>
+            <p>It is deterministic. SHA-256 fingerprints handle exact matches and SQLite FTS5 lexical matching handles
+              similar errors. No embeddings, and every match is explainable.</p>
+          </details>
+          <details class="sc" style="--d:3">
+            <summary>Which tools and hosts does it support?</summary>
+            <p>Five MCP tools: <code>find_fix</code>, <code>record_failure</code>, <code>verify_fix</code>,
+              <code>record_verification_outcome</code> and <code>list_memory_stats</code>. It works with Cursor, Claude
+              Code and Claude Desktop, Google Antigravity, Windsurf and VS Code with Copilot.
+            </p>
+          </details>
+          <details class="sc" style="--d:4">
+            <summary>What if a stored memory is malicious?</summary>
+            <p>Seven heuristic detectors quarantine suspicious records, and retrieved content is wrapped as untrusted
+              data. This is a best-effort defense, not a guarantee, which is why the agent reviews results and a human
+              approves any action. See the <a href="docs/threat-model.html">threat model</a>.</p>
+          </details>
+          <details class="sc" style="--d:5">
+            <summary>What do I need to run it?</summary>
+            <p>Node.js 22.5 or newer on Windows, macOS or Linux. Run <code>npx comemor</code>; nothing needs to be
+              installed globally.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot">
+        <div class="f-brand">
+          <a class="brand" href="#top"><span class="logo"><img src="assets/comemor-logo.webp" alt="" width="30"
+                height="30" loading="lazy"></span>CoMemor</a>
+          <p>Persistent engineering memory for AI coding agents.</p>
+        </div>
+        <nav class="f-links" aria-label="Footer">
+          <a href="guides/ide-setup.html">IDE setup</a>
+          <a href="docs/cursor-mcp-setup.html">Cursor</a>
+          <a href="docs/claude-code-setup.html">Claude Code</a>
+          <a href="architecture.html">Architecture</a>
+          <a href="docs/threat-model.html">Threat model</a>
+          <a href="waitlist">Team waitlist</a>
+          <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/CoMemor/CoMemor/issues" target="_blank" rel="noopener">Issues</a>
+          <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">npm</a>
+          <a href="privacy-policy">Privacy</a>
+          <a href="llms.txt">llms.txt</a>
+          <a href="https://github.com/CoMemor/CoMemor/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+        </nav>
+      </div>
+      <div class="legal"><span>© <span id="yr">2026</span> CoMemor · Open source under GPL-3.0-only</span><span>Fail
+          once. Fix once. Remember forever.</span></div>
+    </div>
+  </footer>
+
+  <noscript>
+    <style>
+      .js .rv {
+        opacity: 1 !important;
+        transform: none !important
+      }
+
+      .pane {
+        display: block !important;
+        position: static !important;
+        opacity: 1 !important
+      }
+    </style>
+  </noscript>
+
+  <!-- ===================================================================
+       WAITLIST MODAL (Loops) — unchanged markup/ids/endpoint
+       =================================================================== -->
+  <dialog class="wl-dialog" id="wlDialog" aria-labelledby="wlTitle">
+    <div class="wl-shell" id="wlShell">
+      <div class="wl-card" id="wlCard">
+        <button class="wl-x" type="button" id="wlClose" aria-label="Close"><svg viewBox="0 0 24 24">
+            <line x1="6" y1="6" x2="18" y2="18" />
+            <line x1="18" y1="6" x2="6" y2="18" />
+          </svg></button>
+        <div class="wl-head">
+          <span class="wl-eyebrow"><i></i>Waitlist open</span>
+          <h2 id="wlTitle">Join the Team Cloud waitlist</h2>
+        </div>
+        <p class="wl-lead">Shared memory your team can review like code, built around your repo. Tell us about your
+          setup and we'll email you when it's ready.</p>
+        <form class="wl-form" id="wlForm" novalidate>
+          <div class="wl-row">
+            <div class="wl-field">
+              <label for="wlFirstName">First name</label>
+              <input id="wlFirstName" name="firstName" type="text" autocomplete="given-name" placeholder="Jane"
+                maxlength="100" required>
+              <span class="wl-err" id="wlFirstNameErr" role="alert"></span>
+            </div>
+            <div class="wl-field">
+              <label for="wlLastName">Last name</label>
+              <input id="wlLastName" name="lastName" type="text" autocomplete="family-name" placeholder="Doe"
+                maxlength="100" required>
+              <span class="wl-err" id="wlLastNameErr" role="alert"></span>
+            </div>
+          </div>
+          <div class="wl-field">
+            <label for="wlEmail">Work email</label>
+            <input id="wlEmail" name="email" type="email" inputmode="email" autocomplete="email"
+              placeholder="you@company.com" maxlength="254" required>
+            <span class="wl-err" id="wlEmailErr" role="alert"></span>
+          </div>
+          <div class="wl-field">
+            <label for="wlTeam">Team size</label>
+            <select id="wlTeam" name="teamSize" required>
+              <option value="" disabled selected>Select team size</option>
+              <option value="1">Just me</option>
+              <option value="2-5">2–5 engineers</option>
+              <option value="6-20">6–20 engineers</option>
+              <option value="21-100">21–100 engineers</option>
+              <option value="100+">100+ engineers</option>
+            </select>
+            <span class="wl-err" id="wlTeamErr" role="alert"></span>
+          </div>
+          <div class="wl-field">
+            <label for="wlHost">Primary AI coding host</label>
+            <select id="wlHost" name="primaryHost" required>
+              <option value="" disabled selected>Select your main host</option>
+              <option value="antigravity">Google Antigravity</option>
+              <option value="claude">Claude Desktop &amp; Code</option>
+              <option value="cursor">Cursor</option>
+              <option value="windsurf">Windsurf</option>
+              <option value="vscode">VS Code + Copilot</option>
+              <option value="other">Other</option>
+            </select>
+            <span class="wl-err" id="wlHostErr" role="alert"></span>
+          </div>
+          <!-- honeypot: real users never see or fill this -->
+          <div class="wl-hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" id="wlHp"
+                tabindex="-1" autocomplete="off"></label></div>
+          <div class="wl-status err" id="wlStatus" role="alert"></div>
+          <button class="btn btn-dark btn-lg wl-submit" type="submit" id="wlSubmit">Join the waitlist</button>
+        </form>
+        <p class="wl-fine">No spam. Just a heads-up when Team Cloud launches. See our <a href="privacy-policy">Privacy
+            Policy</a>.</p>
+        <div class="wl-ok" id="wlOk" role="status" aria-live="polite">
+          <div class="tick"><svg viewBox="0 0 24 24">
+              <polyline points="20 6 9 17 4 12" />
+            </svg></div>
+          <h2>You're on the list.</h2>
+          <p>Thanks for joining. We'll email you as soon as Team Cloud is ready.</p>
+          <button class="btn btn-line btn-lg" type="button" id="wlDone">Done</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script defer src="assets/home.js?v=3.0.1"></script>
+</body>
+
 </html>
