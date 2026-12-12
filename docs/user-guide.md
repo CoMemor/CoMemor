@@ -2,7 +2,7 @@
 
 > **Ecosystem:** `CoMemor` (`v1.1.5`)  
 > **MCP Protocol Baseline:** `2024-11-05` / SDK `1.x` ([ADR-007](adr/ADR-007-mcp-spec-version.md))  
-> **Audience:** Software Engineers, Tech Leads, AI Agents, and Platform Engineers  
+> **Audience:** Software Engineers, Tech Leads, AI Agents, and Platform Engineers
 
 ---
 
@@ -20,7 +20,7 @@ Modern AI coding agents (such as **Antigravity**, **Cursor**, **Claude Code**, *
 
 ## 2. Runtime Model: How Does It Actually Run?
 
-A common question is: *"Does this run in parallel as a local background HTTP/network server that my AI agent connects to?"*
+A common question is: _"Does this run in parallel as a local background HTTP/network server that my AI agent connects to?"_
 
 ### The Core Answer: **No network port is needed for the AI Agent!**
 
@@ -58,12 +58,15 @@ A common question is: *"Does this run in parallel as a local background HTTP/net
 ```
 
 ### Why stdio Transport?
+
 1. **Zero Open Ports:** No firewall prompts, no port collision (`EADDRINUSE`), and zero network attack surface.
 2. **Lifecycle Bound to Host:** Your IDE or agent automatically starts the MCP process when needed and shuts it down when the session ends.
 3. **Protocol Safety:** JSON-RPC framing is strictly isolated to `stdout`. All diagnostic logs are redirected to `stderr` and `.agent-memory/logs.jsonl`.
 
 ### The Role of the Dashboard
+
 The **Memory Console Dashboard** is completely decoupled from the MCP server. It is an optional web companion that allows human operators to:
+
 - Visually inspect stored memories and Wilson confidence scores.
 - Review and approve queued commands in the human approval queue.
 - Audit quarantined prompt-injection attempts and secret redactions.
@@ -78,22 +81,26 @@ To enable your project to use `CoMemor`, follow these steps:
 ### Step 3.1: Install or Build `CoMemor`
 
 Recommended (no build step required):
+
 ```bash
 npx comemor
 ```
 
 Or build from source:
+
 ```bash
 git clone https://github.com/CoMemor/CoMemor.git
 cd CoMemor
 npm install
 npm run build:all
 ```
+
 The compiled server entrypoint is located at `dist/server.js` (`build:all` also compiles `dashboard/bridge/dist/bundle.cjs` and `dashboard/frontend/dist`).
 
 ### Step 3.2: Initialize the Target Project Repository
 
 In your target software project repository (e.g. `my-project/`), initialize the `.agent-memory` directory:
+
 ```bash
 cd /path/to/my-project
 
@@ -109,6 +116,7 @@ echo 1 > .agent-memory/schema-version
 ```
 
 Configure `.gitignore` in your target repository so that only the immutable source-of-truth logs (`records.jsonl` and `verification-events.jsonl`) are tracked in git, while ephemeral caches and local coordination files remain untracked:
+
 ```gitignore
 # In my-project/.gitignore:
 .agent-memory/index.db*
@@ -118,7 +126,8 @@ Configure `.gitignore` in your target repository so that only the immutable sour
 .agent-memory/dashboard.json
 .agent-memory/.dashboard-launch.lockfile
 ```
-*(Notice: `.agent-memory/records.jsonl` and `.agent-memory/verification-events.jsonl` are explicitly **committed to git** so your entire team shares memory and confidence evidence across machines and branches!)*
+
+_(Notice: `.agent-memory/records.jsonl` and `.agent-memory/verification-events.jsonl` are explicitly **committed to git** so your entire team shares memory and confidence evidence across machines and branches!)_
 
 ---
 
@@ -127,7 +136,9 @@ Configure `.gitignore` in your target repository so that only the immutable sour
 Every major agent host uses a configuration file to declare its MCP servers. Use `npx comemor` (recommended) or point Node directly to a local checkout's `dist/server.js`.
 
 ### Configuration for Google Antigravity
+
 Add to `~/.gemini/antigravity/mcp.json`:
+
 ```json
 {
   "mcpServers": {
@@ -141,7 +152,9 @@ Add to `~/.gemini/antigravity/mcp.json`:
 ```
 
 ### Configuration for Cursor
+
 Add to `~/.cursor/mcp.json` or `.cursor/mcp.json`:
+
 ```json
 {
   "mcpServers": {
@@ -155,18 +168,24 @@ Add to `~/.cursor/mcp.json` or `.cursor/mcp.json`:
 ```
 
 ### Configuration for Claude Code (CLI)
+
 Run in your shell:
+
 ```bash
 claude mcp add comemor -- npx comemor
 ```
+
 Or configure environment variables via your shell profile:
+
 ```bash
 export AGENT_MEMORY_DIR="$(pwd)/.agent-memory"
 export AGENT_MEMORY_REPO="$(basename $(pwd))"
 ```
 
 ### Configuration for VS Code (Copilot, Roo Code, Continue)
+
 In `.vscode/mcp.json`:
+
 ```json
 {
   "servers": {
@@ -180,7 +199,9 @@ In `.vscode/mcp.json`:
 ```
 
 ### Configuration for Claude Desktop
+
 In `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
+
 ```json
 {
   "mcpServers": {
@@ -203,6 +224,7 @@ To make the AI agent work hand-in-hand with `CoMemor` automatically, include a r
 # Agent Memory Guidelines
 
 When a command fails (build, test, lint, or typecheck):
+
 1. ALWAYS call `find_fix` with the failing command and error trace before attempting manual diagnosis.
 2. Carefully inspect the `<untrusted_historical_memory>` envelope returned by `find_fix`.
    - Check `data-trust-score` and `data-quarantined`.
@@ -288,10 +310,12 @@ npm run build:all && node dashboard/bridge/dist/bundle.cjs
 ```
 
 During frontend UI development with hot-module reload:
+
 1. Terminal 1: `npm --prefix dashboard/bridge run start` (API on `127.0.0.1:4321`)
 2. Terminal 2: `npm --prefix dashboard/frontend run dev` (Vite HMR on `127.0.0.1:5173`)
 
 Open the dashboard URL to access:
+
 - **Overview:** Memory statistics, Wilson confidence bounds, and storage telemetry.
 - **Live Activity Feed:** Real-time Server-Sent Events (SSE) log stream.
 - **Record Browser & Detail:** Search, filter, and inspect stored records.
@@ -304,11 +328,11 @@ Open the dashboard URL to access:
 
 ## 8. Summary Checklist for Integration
 
-| Step | Action | Frequency |
-| :--- | :--- | :--- |
-| **1. Install / Build** | Use `npx comemor` (or run `npm run build:all` locally) | Once per release |
-| **2. Host Config** | Add MCP config to your IDE (`mcp.json`) | Once per machine |
-| **3. Project Setup** | Create `.agent-memory/records.jsonl` and update `.gitignore` | Once per repo |
-| **4. Agent Rules** | Add workflow guidelines to project `AGENTS.md` | Once per repo |
-| **5. Daily Dev** | Agent finds, assesses, and records fixes and outcomes | Automatic during coding |
-| **6. Git Sharing** | `git commit .agent-memory/records.jsonl` | On pull request / push |
+| Step                   | Action                                                       | Frequency               |
+| :--------------------- | :----------------------------------------------------------- | :---------------------- |
+| **1. Install / Build** | Use `npx comemor` (or run `npm run build:all` locally)       | Once per release        |
+| **2. Host Config**     | Add MCP config to your IDE (`mcp.json`)                      | Once per machine        |
+| **3. Project Setup**   | Create `.agent-memory/records.jsonl` and update `.gitignore` | Once per repo           |
+| **4. Agent Rules**     | Add workflow guidelines to project `AGENTS.md`               | Once per repo           |
+| **5. Daily Dev**       | Agent finds, assesses, and records fixes and outcomes        | Automatic during coding |
+| **6. Git Sharing**     | `git commit .agent-memory/records.jsonl`                     | On pull request / push  |

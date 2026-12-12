@@ -4,305 +4,432 @@ SPDX-FileCopyrightText: 2026 Prasanna Sai S
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Architecture — CoMemor</title>
+    <meta
+      name="description"
+      content="Deep technical breakdown of CoMemor's dual JSONL + SQLite FTS5 storage engine, 5 MCP tools, SHA-256 fingerprinting, layered secret redaction, Wilson ranking, and isolated loopback bridge."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Architecture — CoMemor</title>
-  <meta name="description"
-    content="Deep technical breakdown of CoMemor's dual JSONL + SQLite FTS5 storage engine, 5 MCP tools, SHA-256 fingerprinting, layered secret redaction, Wilson ranking, and isolated loopback bridge.">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="color-scheme" content="light">
+    <link rel="canonical" href="https://comemor.tech/architecture.html" />
+    <meta name="robots" content="index, follow" />
 
-  <link rel="canonical" href="https://comemor.tech/architecture.html">
-  <meta name="robots" content="index, follow">
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="CoMemor" />
+    <meta property="og:title" content="Architecture — CoMemor" />
+    <meta
+      property="og:description"
+      content="Dual JSONL + SQLite FTS5 storage, SHA-256 stack fingerprinting, layered secret redaction, Wilson CI confidence, and human-gated verify_fix."
+    />
+    <meta property="og:url" content="https://comemor.tech/architecture.html" />
+    <meta property="og:image" content="https://comemor.tech/assets/og-image.png" />
 
-  <meta property="og:type" content="article">
-  <meta property="og:site_name" content="CoMemor">
-  <meta property="og:title" content="Architecture — CoMemor">
-  <meta property="og:description"
-    content="Dual JSONL + SQLite FTS5 storage, SHA-256 stack fingerprinting, layered secret redaction, Wilson CI confidence, and human-gated verify_fix.">
-  <meta property="og:url" content="https://comemor.tech/architecture.html">
-  <meta property="og:image" content="https://comemor.tech/assets/og-image.png">
+    <link rel="icon" type="image/png" href="/assets/comemor-logo.png" />
+    <link rel="apple-touch-icon" href="/assets/comemor-logo.png" />
 
-  <link rel="icon" type="image/png" href="/assets/comemor-logo.png">
-  <link rel="apple-touch-icon" href="/assets/comemor-logo.png">
+    <script src="/assets/head.js?v=2.1.0"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      media="print"
+      data-async-style
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      />
+    </noscript>
+    <link rel="stylesheet" href="/assets/base.css?v=2.2.0" />
+    <link rel="stylesheet" href="/assets/docs.css?v=2.2.0" />
+  </head>
 
-  <script src="/assets/head.js?v=2.1.0"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style"
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-    media="print" data-async-style>
-  <noscript>
-    <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
-  </noscript>
-  <link rel="stylesheet" href="/assets/base.css?v=2.2.0">
-  <link rel="stylesheet" href="/assets/docs.css?v=2.2.0">
-</head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <div class="progress" id="progress" aria-hidden="true"></div>
 
-<body>
-  <a class="skip" href="#main">Skip to main content</a>
-  <div class="progress" id="progress" aria-hidden="true"></div>
-
-  <div class="announce" id="announce"><b>NEW</b>CoMemor v1.1.5 is live on npm — unified CLI launcher &amp; Memory Console dashboard
-    <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">Read the release →</a></div>
-
-  <header class="nav" id="nav">
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="CoMemor home">
-        <span class="logo"><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="32" height="32" fetchpriority="high"></span>
-        CoMemor <span class="ver">v1.1.5</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="/">Home</a>
-        <a href="/guides/ide-setup.html">IDE Setup</a>
-        <a class="on" aria-current="page" href="/architecture.html">Architecture</a>
-        <a href="/waitlist">Team Cloud</a>
-      </nav>
-      <div class="nav-r">
-        <a class="star-pill" href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="currentColor" stroke="none" /></svg><span id="gh-stars">Star</span>
-        </a>
-        <a class="btn btn-dark" href="/#install">Get started <svg class="i arr" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg></a>
-        <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mmenu"><span></span></button>
-      </div>
+    <div class="announce" id="announce">
+      <b>NEW</b>CoMemor v1.1.5 is live on npm — unified CLI launcher &amp; Memory Console dashboard
+      <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
+        >Read the release →</a
+      >
     </div>
-  </header>
 
-  <div class="mobile-menu" id="mmenu" aria-label="Mobile navigation">
-    <a class="ml" href="/">Home</a>
-    <a class="ml" href="/guides/ide-setup.html">IDE Setup</a>
-    <a class="ml" aria-current="page" href="/architecture.html">Architecture</a>
-    <a class="ml" href="/waitlist">Team Cloud</a>
-    <a class="btn btn-dark btn-lg" href="/#install" style="align-self:flex-start;margin-top:18px">Get started</a>
-  </div>
-
-  <main id="main">
-    <section class="doc-hero">
+    <header class="nav" id="nav">
       <div class="wrap">
-        <div class="doc-hero-breadcrumb">
-          <a href="/">Home</a> &rsaquo; <span>Architecture</span>
-        </div>
-        <div class="eyebrow"><i></i> Core System Design</div>
-        <h1>Deterministic storage meets strict runtime isolation.</h1>
-        <p class="doc-hero-sub">
-          CoMemor pairs Git-friendly append-only JSONL logs with a rebuildable SQLite FTS5 index and enforces clean
-          boundaries across MCP stdio (<code>2026-07-28</code>), secret redaction, and the Memory Console bridge.
-        </p>
-        <div class="doc-hero-meta">
-          <span class="chip chip-blue">MCP 2026-07-28</span>
-          <span class="chip">Node.js &gt;=22.5 (node:sqlite)</span>
-          <span class="chip chip-ok">5 MCP Tools</span>
+        <a class="brand" href="/" aria-label="CoMemor home">
+          <span class="logo"
+            ><img
+              src="/assets/comemor-logo.webp"
+              alt="CoMemor logo"
+              width="32"
+              height="32"
+              fetchpriority="high"
+          /></span>
+          CoMemor <span class="ver">v1.1.5</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/guides/ide-setup.html">IDE Setup</a>
+          <a class="on" aria-current="page" href="/architecture.html">Architecture</a>
+          <a href="/waitlist">Team Cloud</a>
+        </nav>
+        <div class="nav-r">
+          <a
+            class="star-pill"
+            href="https://github.com/CoMemor/CoMemor"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"
+                fill="currentColor"
+                stroke="none"
+              /></svg
+            ><span id="gh-stars">Star</span>
+          </a>
+          <a class="btn btn-dark" href="/#install"
+            >Get started
+            <svg
+              class="i arr"
+              style="width: 14px; height: 14px"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" /></svg
+          ></a>
+          <button
+            class="burger"
+            id="burger"
+            type="button"
+            aria-label="Menu"
+            aria-expanded="false"
+            aria-controls="mmenu"
+          >
+            <span></span>
+          </button>
         </div>
       </div>
-    </section>
+    </header>
 
-    <section class="doc-main">
-      <div class="wrap doc-grid">
-        <aside class="doc-toc" aria-label="Architecture sections">
-          <div class="doc-toc-title">On this page</div>
-          <ul>
-            <li><a href="#philosophy">Design Philosophy</a></li>
-            <li><a href="#storage">Dual Storage Engine</a></li>
-            <li><a href="#tools">Five MCP Tools</a></li>
-            <li><a href="#security">Redaction &amp; Envelopes</a></li>
-            <li><a href="#policy">Execution Policy Gate</a></li>
-            <li><a href="#bridge">Dashboard Bridge</a></li>
-          </ul>
-          <div class="doc-toc-cta">
-            <p>Need shared cross-engineer sync &amp; RBAC beyond single-repo local files?</p>
-            <a class="btn btn-blue btn-sm" href="/waitlist">Join Team Cloud Waitlist</a>
+    <div class="mobile-menu" id="mmenu" aria-label="Mobile navigation">
+      <a class="ml" href="/">Home</a>
+      <a class="ml" href="/guides/ide-setup.html">IDE Setup</a>
+      <a class="ml" aria-current="page" href="/architecture.html">Architecture</a>
+      <a class="ml" href="/waitlist">Team Cloud</a>
+      <a
+        class="btn btn-dark btn-lg"
+        href="/#install"
+        style="align-self: flex-start; margin-top: 18px"
+        >Get started</a
+      >
+    </div>
+
+    <main id="main">
+      <section class="doc-hero">
+        <div class="wrap">
+          <div class="doc-hero-breadcrumb">
+            <a href="/">Home</a> &rsaquo; <span>Architecture</span>
           </div>
-        </aside>
+          <div class="eyebrow"><i></i> Core System Design</div>
+          <h1>Deterministic storage meets strict runtime isolation.</h1>
+          <p class="doc-hero-sub">
+            CoMemor pairs Git-friendly append-only JSONL logs with a rebuildable SQLite FTS5 index
+            and enforces clean boundaries across MCP stdio (<code>2026-07-28</code>), secret
+            redaction, and the Memory Console bridge.
+          </p>
+          <div class="doc-hero-meta">
+            <span class="chip chip-blue">MCP 2026-07-28</span>
+            <span class="chip">Node.js &gt;=22.5 (node:sqlite)</span>
+            <span class="chip chip-ok">5 MCP Tools</span>
+          </div>
+        </div>
+      </section>
 
-        <article class="doc-body">
-          <section id="philosophy">
-            <h2>1. Design Philosophy: Policy Boundary First</h2>
-            <p>
-              AI coding agents should neither hallucinate command flags from scratch nor blindly trust unverified
-              strings pulled out of vector databases. CoMemor acts as a deterministic policy and retrieval server—never
-              invoking internal LLM generation and keeping MCP <code>stdout</code> exclusively JSON-RPC.
-            </p>
-            <div class="callout callout-info">
-              <strong>Zero stdout leaks:</strong> All server logs stream exclusively to <code>stderr</code> and
-              <code>.agent-memory/logs.jsonl</code> so stdio MCP transports (Cursor, Claude Code, VS Code, Antigravity)
-              never experience framed JSON corruption.
-            </div>
-          </section>
-
-          <section id="storage">
-            <h2>2. Dual Storage Engine &amp; Measured Latency</h2>
-            <p>
-              Canonical workspace state sits in clean append-only JSONL files inside <code>.agent-memory/</code>. An
-              ephemeral SQLite sidecar (<code>index.sqlite</code>) handles sub-8ms deterministic SHA-256 fingerprint
-              lookups and FTS5 BM25 fuzzy scoring, rebuilding automatically whenever missing.
-            </p>
-
-            <div class="doc-table-wrap">
-              <table class="doc-table">
-                <thead>
-                  <tr>
-                    <th>Artifact Path</th>
-                    <th>Role &amp; Guarantees</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><code>.agent-memory/records.jsonl</code></td>
-                    <td>Immutable failure-and-fix records with redacted logs and <code>poisoningFlag</code> state (quarantined entries remain here, never in a separate file). Note <code>verification.wilsonLowerBound</code> stays <code>null</code> at creation.</td>
-                  </tr>
-                  <tr>
-                    <td><code>.agent-memory/verification-events.jsonl</code></td>
-                    <td>Append-only pass/fail outcomes logged via <code>record_verification_outcome</code>; live Wilson 95% lower-bound confidence is derived from these events.</td>
-                  </tr>
-                  <tr>
-                    <td><code>.agent-memory/approvals-pending.jsonl</code> &amp; <code>approvals-resolved.jsonl</code></td>
-                    <td>Human-in-the-loop gate splitting unapproved <code>verify_fix</code> proposals from explicit operator approvals/denials.</td>
-                  </tr>
-                  <tr>
-                    <td><code>.agent-memory/index.sqlite</code></td>
-                    <td>Ephemeral FTS5 + SHA-256 accelerator built with Node&rsquo;s native <code>node:sqlite</code> (requires Node.js <code>&gt;=22.5</code>).</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <h3>Measured Retrieval Benchmarks (Node v24.11.0 <code>node:sqlite</code>)</h3>
-            <div class="arch-card-grid">
-              <div class="arch-card">
-                <h4>100 &rarr; 1,000 Records <span class="chip chip-ok">Sub-8 ms</span></h4>
-                <p>Exact SHA-256 lookup measures <strong>5.14 ms</strong> (100) and <strong>7.26 ms</strong> (1,000). FTS5 BM25 fallback measures <strong>4.63 ms</strong> (100) and <strong>6.86 ms</strong> (1,000).</p>
-              </div>
-              <div class="arch-card">
-                <h4>10,000 Records Scale <span class="chip chip-blue">~75 ms</span></h4>
-                <p>Measured <strong>75.90 ms</strong> exact SHA-256 lookup and <strong>75.42 ms</strong> FTS5 BM25 query latency on local disk without external infrastructure.</p>
-              </div>
-            </div>
-          </section>
-
-          <section id="tools">
-            <h2>3. Five Exposed MCP Tools</h2>
+      <section class="doc-main">
+        <div class="wrap doc-grid">
+          <aside class="doc-toc" aria-label="Architecture sections">
+            <div class="doc-toc-title">On this page</div>
             <ul>
-              <li><code>find_fix</code> — Normalizes error output, matches SHA-256 fingerprint or FTS5 BM25, filters out quarantined entries by default, ranks by Wilson lower bound, and wraps every hit in <code>&lt;untrusted_historical_memory&gt;</code> tags.</li>
-              <li><code>record_failure</code> — Runs pre-write secret redaction and poisoning classification before appending to <code>records.jsonl</code>.</li>
-              <li><code>verify_fix</code> — Evaluates <code>CommandPolicy</code> risk and allowlist; defaults strictly to <code>dryRun: true</code> (returns <code>executedByServer: false</code>).</li>
-              <li><code>record_verification_outcome</code> — Records pass/fail telemetry into <code>verification-events.jsonl</code> to update live Wilson confidence bounds.</li>
-              <li><code>list_memory_stats</code> — Reports corpus totals, verified/failed/unverified counts, quarantined items, pending approvals, and index reconciliation state.</li>
+              <li><a href="#philosophy">Design Philosophy</a></li>
+              <li><a href="#storage">Dual Storage Engine</a></li>
+              <li><a href="#tools">Five MCP Tools</a></li>
+              <li><a href="#security">Redaction &amp; Envelopes</a></li>
+              <li><a href="#policy">Execution Policy Gate</a></li>
+              <li><a href="#bridge">Dashboard Bridge</a></li>
             </ul>
-          </section>
+            <div class="doc-toc-cta">
+              <p>Need shared cross-engineer sync &amp; RBAC beyond single-repo local files?</p>
+              <a class="btn btn-blue btn-sm" href="/waitlist">Join Team Cloud Waitlist</a>
+            </div>
+          </aside>
 
-          <section id="security">
-            <h2>4. Layered Redaction &amp; Untrusted Envelopes</h2>
-            <p>
-              Prior to persisting any stack trace or command output, <code>src/security/redact.ts</code> applies two
-              defenses in sequence: pattern signatures (emitting <code>[REDACTED_BEARER_TOKEN]</code>,
-              <code>[REDACTED_GITHUB_TOKEN]</code>, <code>[REDACTED_CREDENTIALS]</code>, etc.) followed by Shannon
-              entropy detection (<code>H &ge; 4.5</code> bits/char, emitting <code>[REDACTED_HIGH_ENTROPY]</code>).
-            </p>
-            <p>
-              Every record returned to the coding agent via <code>find_fix</code> is strictly wrapped as untrusted data:
-            </p>
-            <div class="code-block">
-              <div class="code-header">
-                <span>MCP Tool Response Envelope (find_fix)</span>
-                <button class="code-copy-btn" type="button">Copy</button>
+          <article class="doc-body">
+            <section id="philosophy">
+              <h2>1. Design Philosophy: Policy Boundary First</h2>
+              <p>
+                AI coding agents should neither hallucinate command flags from scratch nor blindly
+                trust unverified strings pulled out of vector databases. CoMemor acts as a
+                deterministic policy and retrieval server—never invoking internal LLM generation and
+                keeping MCP <code>stdout</code> exclusively JSON-RPC.
+              </p>
+              <div class="callout callout-info">
+                <strong>Zero stdout leaks:</strong> All server logs stream exclusively to
+                <code>stderr</code> and <code>.agent-memory/logs.jsonl</code> so stdio MCP
+                transports (Cursor, Claude Code, VS Code, Antigravity) never experience framed JSON
+                corruption.
               </div>
-<pre><code>&lt;untrusted_historical_memory id="rec_8412" source="historical_record" trust_score="0.88" quarantined="false"&gt;
+            </section>
+
+            <section id="storage">
+              <h2>2. Dual Storage Engine &amp; Measured Latency</h2>
+              <p>
+                Canonical workspace state sits in clean append-only JSONL files inside
+                <code>.agent-memory/</code>. An ephemeral SQLite sidecar (<code>index.sqlite</code>)
+                handles sub-8ms deterministic SHA-256 fingerprint lookups and FTS5 BM25 fuzzy
+                scoring, rebuilding automatically whenever missing.
+              </p>
+
+              <div class="doc-table-wrap">
+                <table class="doc-table">
+                  <thead>
+                    <tr>
+                      <th>Artifact Path</th>
+                      <th>Role &amp; Guarantees</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>.agent-memory/records.jsonl</code></td>
+                      <td>
+                        Immutable failure-and-fix records with redacted logs and
+                        <code>poisoningFlag</code> state (quarantined entries remain here, never in
+                        a separate file). Note <code>verification.wilsonLowerBound</code> stays
+                        <code>null</code> at creation.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td><code>.agent-memory/verification-events.jsonl</code></td>
+                      <td>
+                        Append-only pass/fail outcomes logged via
+                        <code>record_verification_outcome</code>; live Wilson 95% lower-bound
+                        confidence is derived from these events.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>
+                        <code>.agent-memory/approvals-pending.jsonl</code> &amp;
+                        <code>approvals-resolved.jsonl</code>
+                      </td>
+                      <td>
+                        Human-in-the-loop gate splitting unapproved
+                        <code>verify_fix</code> proposals from explicit operator approvals/denials.
+                      </td>
+                    </tr>
+                    <tr>
+                      <td><code>.agent-memory/index.sqlite</code></td>
+                      <td>
+                        Ephemeral FTS5 + SHA-256 accelerator built with Node&rsquo;s native
+                        <code>node:sqlite</code> (requires Node.js <code>&gt;=22.5</code>).
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <h3>Measured Retrieval Benchmarks (Node v24.11.0 <code>node:sqlite</code>)</h3>
+              <div class="arch-card-grid">
+                <div class="arch-card">
+                  <h4>100 &rarr; 1,000 Records <span class="chip chip-ok">Sub-8 ms</span></h4>
+                  <p>
+                    Exact SHA-256 lookup measures <strong>5.14 ms</strong> (100) and
+                    <strong>7.26 ms</strong> (1,000). FTS5 BM25 fallback measures
+                    <strong>4.63 ms</strong> (100) and <strong>6.86 ms</strong> (1,000).
+                  </p>
+                </div>
+                <div class="arch-card">
+                  <h4>10,000 Records Scale <span class="chip chip-blue">~75 ms</span></h4>
+                  <p>
+                    Measured <strong>75.90 ms</strong> exact SHA-256 lookup and
+                    <strong>75.42 ms</strong> FTS5 BM25 query latency on local disk without external
+                    infrastructure.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section id="tools">
+              <h2>3. Five Exposed MCP Tools</h2>
+              <ul>
+                <li>
+                  <code>find_fix</code> — Normalizes error output, matches SHA-256 fingerprint or
+                  FTS5 BM25, filters out quarantined entries by default, ranks by Wilson lower
+                  bound, and wraps every hit in
+                  <code>&lt;untrusted_historical_memory&gt;</code> tags.
+                </li>
+                <li>
+                  <code>record_failure</code> — Runs pre-write secret redaction and poisoning
+                  classification before appending to <code>records.jsonl</code>.
+                </li>
+                <li>
+                  <code>verify_fix</code> — Evaluates <code>CommandPolicy</code> risk and allowlist;
+                  defaults strictly to <code>dryRun: true</code> (returns
+                  <code>executedByServer: false</code>).
+                </li>
+                <li>
+                  <code>record_verification_outcome</code> — Records pass/fail telemetry into
+                  <code>verification-events.jsonl</code> to update live Wilson confidence bounds.
+                </li>
+                <li>
+                  <code>list_memory_stats</code> — Reports corpus totals, verified/failed/unverified
+                  counts, quarantined items, pending approvals, and index reconciliation state.
+                </li>
+              </ul>
+            </section>
+
+            <section id="security">
+              <h2>4. Layered Redaction &amp; Untrusted Envelopes</h2>
+              <p>
+                Prior to persisting any stack trace or command output,
+                <code>src/security/redact.ts</code> applies two defenses in sequence: pattern
+                signatures (emitting <code>[REDACTED_BEARER_TOKEN]</code>,
+                <code>[REDACTED_GITHUB_TOKEN]</code>, <code>[REDACTED_CREDENTIALS]</code>, etc.)
+                followed by Shannon entropy detection (<code>H &ge; 4.5</code> bits/char, emitting
+                <code>[REDACTED_HIGH_ENTROPY]</code>).
+              </p>
+              <p>
+                Every record returned to the coding agent via <code>find_fix</code> is strictly
+                wrapped as untrusted data:
+              </p>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>MCP Tool Response Envelope (find_fix)</span>
+                  <button class="code-copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code>&lt;untrusted_historical_memory id="rec_8412" source="historical_record" trust_score="0.88" quarantined="false"&gt;
   explanation: "Clear failed migration row in _prisma_migrations before deploy"
   command: "npx prisma migrate resolve --applied 20261119_init"
   rawOutputRedacted: "Error: P3009 postgres://[REDACTED_CREDENTIALS]@db.internal:5432/prod"
 &lt;/untrusted_historical_memory&gt;</code></pre>
-            </div>
-          </section>
-
-          <section id="policy">
-            <h2>5. Human-Gated Execution Policy (<code>verify_fix</code>)</h2>
-            <p>
-              CoMemor never auto-runs stored shell fixes. <code>CommandPolicy</code> restricts allowed binaries to
-              allowlisted developer runners such as <code>npm</code>, <code>npx</code>, <code>pnpm</code>,
-              <code>yarn</code>, <code>bun</code>, <code>cargo</code>, <code>pytest</code>, <code>python</code>,
-              <code>go</code>, <code>tsc</code>, and <code>vitest</code> (<code>git</code> is explicitly excluded from the
-              execution allowlist). Even allowlisted commands run only in <code>dryRun: true</code> preview unless an
-              explicit operator decision is logged inside <code>approvals-resolved.jsonl</code>.
-            </p>
-          </section>
-
-          <section id="bridge">
-            <h2>6. Isolated Loopback Dashboard Bridge</h2>
-            <p>
-              When launched via <code>npx comemor</code>, the dashboard Fastify bridge spawns as an isolated child
-              process bound strictly to <code>127.0.0.1</code>. It shares no process, <code>stdin</code>, or
-              <code>stdout</code> with the MCP server and never executes shell commands—its sole disk write is appending
-              human approval decisions into <code>approvals-resolved.jsonl</code>.
-            </p>
-
-            <div class="doc-cloud-band">
-              <div>
-                <h3>Ready to share memory beyond one machine?</h3>
-                <p>CoMemor Team Cloud brings shared Wilson rankings, team RBAC, and local-first redacted sync across 5&ndash;50+ engineer teams.</p>
               </div>
-              <a class="btn btn-white btn-lg" href="/waitlist">Join Team Cloud Waitlist</a>
-            </div>
-          </section>
-        </article>
-      </div>
-    </section>
-  </main>
+            </section>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <a class="brand" href="/">
-            <span class="logo"><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="26" height="26"></span>
-            CoMemor <span class="ver">v1.1.5</span>
-          </a>
-          <p>Persistent engineering memory for AI coding agents. Free local OSS prototype (GPL-3.0-only) + Team Cloud waitlist.</p>
+            <section id="policy">
+              <h2>5. Human-Gated Execution Policy (<code>verify_fix</code>)</h2>
+              <p>
+                CoMemor never auto-runs stored shell fixes. <code>CommandPolicy</code> restricts
+                allowed binaries to allowlisted developer runners such as <code>npm</code>,
+                <code>npx</code>, <code>pnpm</code>, <code>yarn</code>, <code>bun</code>,
+                <code>cargo</code>, <code>pytest</code>, <code>python</code>, <code>go</code>,
+                <code>tsc</code>, and <code>vitest</code> (<code>git</code> is explicitly excluded
+                from the execution allowlist). Even allowlisted commands run only in
+                <code>dryRun: true</code> preview unless an explicit operator decision is logged
+                inside <code>approvals-resolved.jsonl</code>.
+              </p>
+            </section>
+
+            <section id="bridge">
+              <h2>6. Isolated Loopback Dashboard Bridge</h2>
+              <p>
+                When launched via <code>npx comemor</code>, the dashboard Fastify bridge spawns as
+                an isolated child process bound strictly to <code>127.0.0.1</code>. It shares no
+                process, <code>stdin</code>, or <code>stdout</code> with the MCP server and never
+                executes shell commands—its sole disk write is appending human approval decisions
+                into <code>approvals-resolved.jsonl</code>.
+              </p>
+
+              <div class="doc-cloud-band">
+                <div>
+                  <h3>Ready to share memory beyond one machine?</h3>
+                  <p>
+                    CoMemor Team Cloud brings shared Wilson rankings, team RBAC, and local-first
+                    redacted sync across 5&ndash;50+ engineer teams.
+                  </p>
+                </div>
+                <a class="btn btn-white btn-lg" href="/waitlist">Join Team Cloud Waitlist</a>
+              </div>
+            </section>
+          </article>
         </div>
-        <div class="footer-col">
-          <h4>Product</h4>
-          <a href="/#how">How it works</a>
-          <a href="/#cost">Cost &amp; ROI Calculator</a>
-          <a href="/#trust">Trust &amp; Console</a>
-          <a href="/#pricing">Prototype vs Team Cloud</a>
-          <a href="/waitlist">Join Team Waitlist</a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="/">
+              <span class="logo"
+                ><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="26" height="26"
+              /></span>
+              CoMemor <span class="ver">v1.1.5</span>
+            </a>
+            <p>
+              Persistent engineering memory for AI coding agents. Free local OSS prototype
+              (GPL-3.0-only) + Team Cloud waitlist.
+            </p>
+          </div>
+          <div class="footer-col">
+            <h4>Product</h4>
+            <a href="/#how">How it works</a>
+            <a href="/#cost">Cost &amp; ROI Calculator</a>
+            <a href="/#trust">Trust &amp; Console</a>
+            <a href="/#pricing">Prototype vs Team Cloud</a>
+            <a href="/waitlist">Join Team Waitlist</a>
+          </div>
+          <div class="footer-col">
+            <h4>Documentation</h4>
+            <a href="/guides/ide-setup.html">IDE Setup Guide</a>
+            <a href="/docs/cursor-mcp-setup.html">Cursor MCP Setup</a>
+            <a href="/docs/claude-code-setup.html">Claude Code Setup</a>
+            <a href="/architecture.html">Architecture</a>
+            <a href="/docs/threat-model.html">Threat Model</a>
+          </div>
+          <div class="footer-col">
+            <h4>Project &amp; Legal</h4>
+            <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener"
+              >GitHub Repository</a
+            >
+            <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
+              >npm Package</a
+            >
+            <a href="https://github.com/CoMemor/CoMemor/issues" target="_blank" rel="noopener"
+              >Roadmap &amp; Issues</a
+            >
+            <a href="/privacy-policy">Privacy Policy</a>
+            <a href="/llms.txt">LLMs.txt</a>
+          </div>
         </div>
-        <div class="footer-col">
-          <h4>Documentation</h4>
-          <a href="/guides/ide-setup.html">IDE Setup Guide</a>
-          <a href="/docs/cursor-mcp-setup.html">Cursor MCP Setup</a>
-          <a href="/docs/claude-code-setup.html">Claude Code Setup</a>
-          <a href="/architecture.html">Architecture</a>
-          <a href="/docs/threat-model.html">Threat Model</a>
-        </div>
-        <div class="footer-col">
-          <h4>Project &amp; Legal</h4>
-          <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">GitHub Repository</a>
-          <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">npm Package</a>
-          <a href="https://github.com/CoMemor/CoMemor/issues" target="_blank" rel="noopener">Roadmap &amp; Issues</a>
-          <a href="/privacy-policy">Privacy Policy</a>
-          <a href="/llms.txt">LLMs.txt</a>
+        <div class="footer-bottom">
+          <span
+            >&copy; <span id="yr">2026</span> CoMemor &middot; Free Local Prototype (GPL-3.0-only)
+            &middot; Team Cloud Waitlist Open</span
+          >
+          <div class="footer-bottom-links">
+            <a href="/privacy-policy">Privacy</a>
+            <a href="/docs/threat-model.html">Security</a>
+            <a href="/waitlist">Waitlist</a>
+          </div>
         </div>
       </div>
-      <div class="footer-bottom">
-        <span>&copy; <span id="yr">2026</span> CoMemor &middot; Free Local Prototype (GPL-3.0-only) &middot; Team Cloud Waitlist Open</span>
-        <div class="footer-bottom-links">
-          <a href="/privacy-policy">Privacy</a>
-          <a href="/docs/threat-model.html">Security</a>
-          <a href="/waitlist">Waitlist</a>
-        </div>
-      </div>
-    </div>
-    <div class="footer-mark" aria-hidden="true">CoMemor</div>
-  </footer>
+      <div class="footer-mark" aria-hidden="true">CoMemor</div>
+    </footer>
 
-  <script defer src="/assets/shell.js?v=2.2.0"></script>
-</body>
-
+    <script defer src="/assets/shell.js?v=2.2.0"></script>
+  </body>
 </html>

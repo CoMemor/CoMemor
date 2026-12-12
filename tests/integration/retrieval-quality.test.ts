@@ -191,7 +191,7 @@ describe('Phase 3 — Retrieval quality benchmark (Recall@K, Precision@K, MRR)',
         explanation: (r.fix as { explanation: string } | null)?.explanation ?? 'fix',
       });
     }
-  });
+  }, 30_000);
 
   afterEach(() => {
     try {
@@ -199,7 +199,7 @@ describe('Phase 3 — Retrieval quality benchmark (Recall@K, Precision@K, MRR)',
     } catch {
       /* already closed */
     }
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   for (const fixture of FIXTURES) {

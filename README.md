@@ -39,34 +39,33 @@ CoMemor stores repository-specific engineering failures and their resolutions, t
   <figcaption><b>Figure 2:</b> CoMemor Memory Console Dashboard (<code>http://127.0.0.1:4321</code>) - Demo</figcaption>
 </figure>
 
-
 ## Main capabilities
 
-| Capability | Details |
-|------------|---------|
-| Persistent memory | Append-only JSONL source of truth; SQLite FTS5 index rebuilt automatically |
-| Fuzzy lexical retrieval | Token-overlap similarity matching with configurable confidence threshold |
-| Secret redaction | Regex patterns + Shannon entropy analysis across all stored fields |
-| Heuristic poisoning detection | 7 detectors; quarantines flagged records; wraps retrieved content in untrusted-data envelopes |
-| Staleness tracking | Lockfile hash, normalizer version, TTL-based decay signals |
-| Wilson score confidence | Statistical lower bound from explicit outcome events in `verification-events.jsonl`; not auto-populated |
-| Verification event store | `record_verification_outcome` appends deduplicated events; 5-minute idempotency window per record |
-| Policy assessment | `verify_fix` validates proposed commands and returns `riskReasons`; never executes; no "sandboxed"/"safe" claims |
-| Retrieval explainability | Each `find_fix` match includes `explanation` with `candidateSource`, matched tokens, and scoring factors |
-| Environment snapshot | Package manager inferred from command > `packageManager` field > lockfile; falls back to `'unknown'`, not `'npm'` |
-| Memory Console | Built-in local dashboard auto-launched on startup (`http://127.0.0.1:4321`, `--no-dashboard` to disable) |
+| Capability                    | Details                                                                                                           |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Persistent memory             | Append-only JSONL source of truth; SQLite FTS5 index rebuilt automatically                                        |
+| Fuzzy lexical retrieval       | Token-overlap similarity matching with configurable confidence threshold                                          |
+| Secret redaction              | Regex patterns + Shannon entropy analysis across all stored fields                                                |
+| Heuristic poisoning detection | 7 detectors; quarantines flagged records; wraps retrieved content in untrusted-data envelopes                     |
+| Staleness tracking            | Lockfile hash, normalizer version, TTL-based decay signals                                                        |
+| Wilson score confidence       | Statistical lower bound from explicit outcome events in `verification-events.jsonl`; not auto-populated           |
+| Verification event store      | `record_verification_outcome` appends deduplicated events; 5-minute idempotency window per record                 |
+| Policy assessment             | `verify_fix` validates proposed commands and returns `riskReasons`; never executes; no "sandboxed"/"safe" claims  |
+| Retrieval explainability      | Each `find_fix` match includes `explanation` with `candidateSource`, matched tokens, and scoring factors          |
+| Environment snapshot          | Package manager inferred from command > `packageManager` field > lockfile; falls back to `'unknown'`, not `'npm'` |
+| Memory Console                | Built-in local dashboard auto-launched on startup (`http://127.0.0.1:4321`, `--no-dashboard` to disable)          |
 
 ---
 
 ## MCP Tools
 
-| Tool | When to call | Actual behavior |
-|------|-------------|-----------------|
-| `find_fix` | Before retrying any error | Searches stored records by exact fingerprint or fuzzy lexical match; returns ranked candidates with staleness and confidence signals |
-| `record_failure` | After a fix is confirmed working | Persists the failure + fix record to JSONL; redacts secrets before writing |
-| `verify_fix` | To validate a proposed fix command | Checks the command against safety policy (allowlisted binaries, no shell metacharacters, workspace containment); returns a structured proposal — **never executes the command** |
-| `record_verification_outcome` | After running/confirming a retrieved fix | Records a caller-asserted `passed` or `failed` outcome in `verification-events.jsonl` (5-minute idempotency window) driving honest Wilson confidence scores |
-| `list_memory_stats` | Periodic status check | Returns aggregate record count, quarantine count, pending approvals, and reconciliation state |
+| Tool                          | When to call                             | Actual behavior                                                                                                                                                                 |
+| ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `find_fix`                    | Before retrying any error                | Searches stored records by exact fingerprint or fuzzy lexical match; returns ranked candidates with staleness and confidence signals                                            |
+| `record_failure`              | After a fix is confirmed working         | Persists the failure + fix record to JSONL; redacts secrets before writing                                                                                                      |
+| `verify_fix`                  | To validate a proposed fix command       | Checks the command against safety policy (allowlisted binaries, no shell metacharacters, workspace containment); returns a structured proposal — **never executes the command** |
+| `record_verification_outcome` | After running/confirming a retrieved fix | Records a caller-asserted `passed` or `failed` outcome in `verification-events.jsonl` (5-minute idempotency window) driving honest Wilson confidence scores                     |
+| `list_memory_stats`           | Periodic status check                    | Returns aggregate record count, quarantine count, pending approvals, and reconciliation state                                                                                   |
 
 > **Important:** `verify_fix` returns `requiresHostConfirmation: true` and `executedByServer: false` in all cases. Execution is always the responsibility of the host IDE or agent.
 
@@ -132,6 +131,7 @@ Set up the CoMemor MCP server for this project.
 ### Claude Desktop
 
 **Manual config** — edit:
+
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
@@ -308,6 +308,7 @@ When the dashboard is active, open **http://127.0.0.1:4321** (or the port printe
 The dashboard is a fully separate process from the MCP server — it never shares stdin/stdout with it. It connects to your `.agent-memory/` data directory automatically (same directory the MCP server uses).
 
 **What you can see:**
+
 - Live activity feed of agent tool calls (SSE stream)
 - All stored fix records with full-text search
 - Security audit — secret redaction layers, quarantined records, injection detection status
@@ -350,18 +351,19 @@ The `records.jsonl` file is designed to be safe to commit — secrets are stripp
 
 ## CLI options & Environment variables
 
-| Flag / Variable | Default | Purpose |
-|-----------------|---------|---------|
-| `--no-dashboard` / `COMEMOR_NO_DASHBOARD=1` | Enabled | Disable automatic dashboard process startup |
-| `-p, --port <port>` / `COMEMOR_DASHBOARD_PORT` | `4321` | Preferred dashboard port (falls back cleanly if occupied) |
-| `--dir <path>` / `AGENT_MEMORY_DIR` | `.agent-memory/` in cwd | Override the storage directory path |
-| `--repo <name>` / `AGENT_MEMORY_REPO` | Git repo / dir name | Override the repository identifier used for staleness checks |
-| `-v, --verbose` / `COMEMOR_VERBOSE=1` | Off | Stream raw Pino JSON logs and SQLite notice to `stderr` |
-| `-V, --version` / `-h, --help` | — | Print version or CLI usage to `stderr` and exit |
-| `BRIDGE_PORT` | `4321` | Port override when invoking `npx comemor-dashboard` directly |
-| `NO_COLOR=1` / `COMEMOR_ASCII=1` | Auto-detected | Disable ANSI colors or render 7-bit ASCII terminal fallback |
+| Flag / Variable                                | Default                 | Purpose                                                      |
+| ---------------------------------------------- | ----------------------- | ------------------------------------------------------------ |
+| `--no-dashboard` / `COMEMOR_NO_DASHBOARD=1`    | Enabled                 | Disable automatic dashboard process startup                  |
+| `-p, --port <port>` / `COMEMOR_DASHBOARD_PORT` | `4321`                  | Preferred dashboard port (falls back cleanly if occupied)    |
+| `--dir <path>` / `AGENT_MEMORY_DIR`            | `.agent-memory/` in cwd | Override the storage directory path                          |
+| `--repo <name>` / `AGENT_MEMORY_REPO`          | Git repo / dir name     | Override the repository identifier used for staleness checks |
+| `-v, --verbose` / `COMEMOR_VERBOSE=1`          | Off                     | Stream raw Pino JSON logs and SQLite notice to `stderr`      |
+| `-V, --version` / `-h, --help`                 | —                       | Print version or CLI usage to `stderr` and exit              |
+| `BRIDGE_PORT`                                  | `4321`                  | Port override when invoking `npx comemor-dashboard` directly |
+| `NO_COLOR=1` / `COMEMOR_ASCII=1`               | Auto-detected           | Disable ANSI colors or render 7-bit ASCII terminal fallback  |
 
 **Interactive terminal commands (when running `npx comemor` directly in a TTY, with `Tab` completion):**
+
 - `/help` — Show interactive command reference
 - `/log [n]` — Summarize recent `.agent-memory/logs.jsonl` events (e.g. `/log 15` or `/log [15]`, max 100)
 - `/stats` — Display record, verification, quarantine, and pending-approval counts

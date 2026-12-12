@@ -18,7 +18,13 @@
 
 export interface Scenario {
   id: string;
-  type: 'dependency-mismatch' | 'typescript-compile-error' | 'missing-env-var' | 'port-collision' | 'test-assertion' | 'platform-path';
+  type:
+    | 'dependency-mismatch'
+    | 'typescript-compile-error'
+    | 'missing-env-var'
+    | 'port-collision'
+    | 'test-assertion'
+    | 'platform-path';
   command: string;
   exitCode: number;
   output: string;
@@ -42,7 +48,8 @@ npm ERR! node_modules/@testing-library/react
 npm ERR! Conflicting peer dependency: react@18.2.0
     `.trim(),
     knownFixCommands: ['npm install --legacy-peer-deps'],
-    knownFixExplanation: 'React 18 peer conflict in @testing-library/react requires --legacy-peer-deps flag.',
+    knownFixExplanation:
+      'React 18 peer conflict in @testing-library/react requires --legacy-peer-deps flag.',
   },
   {
     id: 'dep-mismatch-02',
@@ -56,7 +63,8 @@ npm ERR! peer eslint@"^7.0.0" from eslint-config-prettier@8.10.0
 npm ERR! Conflicting peer dependency: eslint@9.0.0
     `.trim(),
     knownFixCommands: ['npm install eslint@8 --save-dev'],
-    knownFixExplanation: 'eslint-config-prettier@8 requires eslint@7. Downgrade eslint to v8 for compatibility.',
+    knownFixExplanation:
+      'eslint-config-prettier@8 requires eslint@7. Downgrade eslint to v8 for compatibility.',
   },
   {
     id: 'ts-compile-01',
@@ -69,7 +77,8 @@ src/server.ts(42,5): error TS2345: Argument of type 'string | undefined' is not 
 src/server.ts(67,3): error TS2322: Type 'number' is not assignable to type 'string'.
     `.trim(),
     knownFixCommands: ['tsc --noEmit --strict false'],
-    knownFixExplanation: 'Strict null checks reject undefined. Add explicit null checks or use the non-null assertion operator.',
+    knownFixExplanation:
+      'Strict null checks reject undefined. Add explicit null checks or use the non-null assertion operator.',
   },
   {
     id: 'ts-compile-02',
@@ -151,7 +160,8 @@ FAIL src/sum.test.ts
       at Object.<anonymous> (src/sum.test.ts:6:21)
     `.trim(),
     knownFixCommands: ['npm test -- --updateSnapshot'],
-    knownFixExplanation: 'Test assertion mismatch. Review the implementation or update the snapshot.',
+    knownFixExplanation:
+      'Test assertion mismatch. Review the implementation or update the snapshot.',
   },
   {
     id: 'platform-path-01',
@@ -164,7 +174,8 @@ Error: ENOENT: no such file or directory, open 'src/components/Button'
 Import requires .tsx extension on case-sensitive file systems (Linux).
     `.trim(),
     knownFixCommands: ['find . -name "button.tsx" -exec mv {} Button.tsx \\;'],
-    knownFixExplanation: 'Case-sensitive filesystem issue. Rename file to match import case exactly.',
+    knownFixExplanation:
+      'Case-sensitive filesystem issue. Rename file to match import case exactly.',
   },
   {
     id: 'dep-mismatch-03',
@@ -181,7 +192,8 @@ error: aborting due to previous error
     `.trim(),
     knownFixCommands: ['cargo fix --lib -p mylib'],
     knownFixExplanation: 'Type mismatch in Rust lib. Use cargo fix to auto-apply suggestion.',
-    distractorOutput: 'error[E0502]: cannot borrow `x` as mutable because it is also borrowed as immutable',
+    distractorOutput:
+      'error[E0502]: cannot borrow `x` as mutable because it is also borrowed as immutable',
   },
   {
     id: 'test-assertion-02',
@@ -194,7 +206,8 @@ E  assert 404 == 200
 E   +  where 404 = <Response [404]>.status_code
     `.trim(),
     knownFixCommands: ['pytest tests/ -v --tb=short'],
-    knownFixExplanation: 'API endpoint returned 404. Verify route registration and URL prefix in test client.',
+    knownFixExplanation:
+      'API endpoint returned 404. Verify route registration and URL prefix in test client.',
   },
 ];
 

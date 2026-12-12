@@ -4,249 +4,369 @@ SPDX-FileCopyrightText: 2026 Prasanna Sai S
 SPDX-License-Identifier: GPL-3.0-only
 -->
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security &amp; Threat Model — CoMemor</title>
+    <meta
+      name="description"
+      content="CoMemor Threat Model: prompt-injection delimiting, poisoning quarantine, human_confirmed approval gates, layered secret redaction boundaries, and loopback bridge isolation."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Security &amp; Threat Model — CoMemor</title>
-  <meta name="description"
-    content="CoMemor Threat Model: prompt-injection delimiting, poisoning quarantine, human_confirmed approval gates, layered secret redaction boundaries, and loopback bridge isolation.">
-  <meta name="theme-color" content="#ffffff">
-  <meta name="color-scheme" content="light">
+    <link rel="canonical" href="https://comemor.tech/docs/threat-model.html" />
+    <meta name="robots" content="index, follow" />
 
-  <link rel="canonical" href="https://comemor.tech/docs/threat-model.html">
-  <meta name="robots" content="index, follow">
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="CoMemor" />
+    <meta property="og:title" content="Security &amp; Threat Model — CoMemor" />
+    <meta
+      property="og:description"
+      content="How CoMemor defends coding agents against poisoned memory, leaked credentials, and unauthorized command execution."
+    />
+    <meta property="og:url" content="https://comemor.tech/docs/threat-model.html" />
+    <meta property="og:image" content="https://comemor.tech/assets/og-image.png" />
 
-  <meta property="og:type" content="article">
-  <meta property="og:site_name" content="CoMemor">
-  <meta property="og:title" content="Security &amp; Threat Model — CoMemor">
-  <meta property="og:description"
-    content="How CoMemor defends coding agents against poisoned memory, leaked credentials, and unauthorized command execution.">
-  <meta property="og:url" content="https://comemor.tech/docs/threat-model.html">
-  <meta property="og:image" content="https://comemor.tech/assets/og-image.png">
+    <link rel="icon" type="image/png" href="/assets/comemor-logo.png" />
+    <link rel="apple-touch-icon" href="/assets/comemor-logo.png" />
 
-  <link rel="icon" type="image/png" href="/assets/comemor-logo.png">
-  <link rel="apple-touch-icon" href="/assets/comemor-logo.png">
+    <script src="/assets/head.js?v=2.1.0"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      media="print"
+      data-async-style
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      />
+    </noscript>
+    <link rel="stylesheet" href="/assets/base.css?v=2.2.0" />
+    <link rel="stylesheet" href="/assets/docs.css?v=2.2.0" />
+  </head>
 
-  <script src="/assets/head.js?v=2.1.0"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" as="style"
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-    media="print" data-async-style>
-  <noscript>
-    <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
-  </noscript>
-  <link rel="stylesheet" href="/assets/base.css?v=2.2.0">
-  <link rel="stylesheet" href="/assets/docs.css?v=2.2.0">
-</head>
+  <body>
+    <a class="skip" href="#main">Skip to main content</a>
+    <div class="progress" id="progress" aria-hidden="true"></div>
 
-<body>
-  <a class="skip" href="#main">Skip to main content</a>
-  <div class="progress" id="progress" aria-hidden="true"></div>
-
-  <div class="announce" id="announce"><b>NEW</b>CoMemor v1.1.5 is live on npm — unified CLI launcher &amp; Memory Console dashboard
-    <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">Read the release →</a></div>
-
-  <header class="nav" id="nav">
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="CoMemor home">
-        <span class="logo"><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="32" height="32" fetchpriority="high"></span>
-        CoMemor <span class="ver">v1.1.5</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary">
-        <a href="/">Home</a>
-        <a href="/guides/ide-setup.html">IDE Setup</a>
-        <a class="on" aria-current="page" href="/architecture.html">Architecture</a>
-        <a href="/waitlist">Team Cloud</a>
-      </nav>
-      <div class="nav-r">
-        <a class="star-pill" href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="currentColor" stroke="none" /></svg><span id="gh-stars">Star</span>
-        </a>
-        <a class="btn btn-dark" href="/#install">Get started <svg class="i arr" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg></a>
-        <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="mmenu"><span></span></button>
-      </div>
+    <div class="announce" id="announce">
+      <b>NEW</b>CoMemor v1.1.5 is live on npm — unified CLI launcher &amp; Memory Console dashboard
+      <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
+        >Read the release →</a
+      >
     </div>
-  </header>
 
-  <div class="mobile-menu" id="mmenu" aria-label="Mobile navigation">
-    <a class="ml" href="/">Home</a>
-    <a class="ml" href="/guides/ide-setup.html">IDE Setup</a>
-    <a class="ml" aria-current="page" href="/architecture.html">Architecture</a>
-    <a class="ml" href="/waitlist">Team Cloud</a>
-    <a class="btn btn-dark btn-lg" href="/#install" style="align-self:flex-start;margin-top:18px">Get started</a>
-  </div>
-
-  <main id="main">
-    <section class="doc-hero">
+    <header class="nav" id="nav">
       <div class="wrap">
-        <div class="doc-hero-breadcrumb">
-          <a href="/">Home</a> &rsaquo; <a href="/architecture.html">Architecture</a> &rsaquo; <span>Threat Model</span>
-        </div>
-        <div class="eyebrow"><i></i> Security Verification</div>
-        <h1>Security &amp; Threat Model.</h1>
-        <p class="doc-hero-sub">
-          Honest engineering boundaries across secret leakage, poisoned memory records, indirect prompt injection,
-          and unauthorized shell execution.
-        </p>
-        <div class="doc-hero-meta">
-          <span class="chip chip-ok">0 False Positives</span>
-          <span class="chip chip-blue">Dry-Run Default</span>
-          <span class="chip">127.0.0.1 Isolated Bridge</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="doc-main">
-      <div class="wrap doc-grid">
-        <aside class="doc-toc" aria-label="Threat model sections">
-          <div class="doc-toc-title">On this page</div>
-          <ul>
-            <li><a href="#injection">1. Prompt Injection &amp; Quarantine</a></li>
-            <li><a href="#redaction">2. Layered Secret Redaction</a></li>
-            <li><a href="#execution">3. Command Execution Gate</a></li>
-            <li><a href="#verification-trust">4. Verification Provenance</a></li>
-            <li><a href="#team-cloud-trust">5. Team Cloud Commitments</a></li>
-          </ul>
-          <div class="doc-toc-cta">
-            <p>Review Team Cloud security commitments &amp; join early access.</p>
-            <a class="btn btn-blue btn-sm" href="/waitlist">Join Team Cloud Waitlist</a>
-          </div>
-        </aside>
-
-        <article class="doc-body">
-          <section id="injection">
-            <h2>1. Indirect Prompt Injection &amp; Poisoning Quarantine</h2>
-            <p>
-              Stack traces originate from untrusted compiler outputs, third-party dependencies, and external repositories.
-              CoMemor treats retrieved fields (<code>fix.explanation</code> and <code>rawOutputRedacted</code>) strictly
-              as untrusted historical data.
-            </p>
-            <ul>
-              <li><strong>Explicit XML Boundaries:</strong> Every result returned by <code>find_fix</code> is wrapped in <code>&lt;untrusted_historical_memory id="..." source="historical_record" trust_score="..." quarantined="..."&gt;</code> tags.</li>
-              <li><strong>Inline Quarantine Markers:</strong> Records triggering poisoning heuristics stay in <code>.agent-memory/records.jsonl</code> with <code>poisoningFlag !== null</code>, are omitted from default <code>find_fix</code> responses, and render inside <code>&lt;quarantine_warning&gt;</code> if explicitly audited.</li>
-              <li><strong>Audit Before Git Commit:</strong> Because <code>v1.1.5</code> does not expose a destructive delete tool over MCP, operators should review or prune <code>.agent-memory/records.jsonl</code> before committing workspace memory to public branches.</li>
-            </ul>
-          </section>
-
-          <section id="redaction">
-            <h2>2. Layered Secret Redaction &amp; Honest Limits</h2>
-            <p>
-              Before saving any stack trace or shell output to disk, <code>src/security/redact.ts</code> applies both
-              signature patterns (producing <code>[REDACTED_BEARER_TOKEN]</code>, <code>[REDACTED_GITHUB_TOKEN]</code>,
-              <code>[REDACTED_CREDENTIALS]</code>, etc.) and Shannon entropy detection (&ge; 4.5 bits/char, producing
-              <code>[REDACTED_HIGH_ENTROPY]</code>).
-            </p>
-            <div class="callout callout-warn">
-              <strong>Documented Evaluation Limits:</strong> In our reproducible adversarial test suite, CoMemor achieved
-              <strong>100% precision (0 false positives)</strong> and <strong>100% recall</strong> on standard Bearer/PAT/DB
-              URI credentials, and <strong>63.6% (7/11)</strong> recall against intentionally obfuscated secrets. Unlabelled
-              32-character hex strings (maximum entropy <code>H = 4.0 &lt; 4.5</code> bits/char) are not automatically
-              flagged by entropy scanning alone.
-            </div>
-          </section>
-
-          <section id="execution">
-            <h2>3. Human-Gated Execution (<code>verify_fix</code>)</h2>
-            <p>
-              CoMemor will never auto-execute a command recommended by historical memory:
-            </p>
-            <ul>
-              <li><code>verify_fix</code> defaults strictly to <code>dryRun: true</code> (<code>executedByServer: false</code>, <code>requiresHostConfirmation: true</code>).</li>
-              <li>Only allowlisted development runners (e.g., <code>npm</code>, <code>npx</code>, <code>pnpm</code>, <code>yarn</code>, <code>bun</code>, <code>cargo</code>, <code>pytest</code>, <code>python</code>, <code>go</code>, <code>tsc</code>, <code>vitest</code>) are permitted; source-control binaries such as <code>git</code> are excluded from automated execution.</li>
-              <li>Any non-dry-run request requires a resolved explicit human approval entry written to <code>.agent-memory/approvals-resolved.jsonl</code>.</li>
-            </ul>
-          </section>
-
-          <section id="verification-trust">
-            <h2>4. Verification Provenance (<code>human_confirmed</code> vs Tool Outcomes)</h2>
-            <p>
-              Pass/fail outcomes recorded via <code>record_verification_outcome</code> append cleanly to
-              <code>.agent-memory/verification-events.jsonl</code> with explicit verification methods including
-              <code>tool_exit_zero</code> and <code>human_confirmed</code>, computing conservative Wilson 95% lower-bound
-              scores rather than naive averages.
-            </p>
-          </section>
-
-          <section id="team-cloud-trust">
-            <h2>5. Team Cloud Security Promise</h2>
-            <p>
-              As CoMemor expands from single-machine local prototypes to commercial Team Cloud hosting, our security model
-              keeps three non-negotiable guarantees:
-            </p>
-            <ul>
-              <li><strong>Local Redaction Prior to Upload:</strong> Pattern + entropy secret scrubbing executes on the developer workstation before any payload crosses TLS.</li>
-              <li><strong>Tenant Isolation &amp; Zero Model Training:</strong> Organization workspaces are strictly isolated—records never train foundation models or leak across tenants.</li>
-              <li><strong>1-Click Export &amp; Cryptographic Purge:</strong> Administrators retain full ownership with immediate JSONL export and hard deletion controls.</li>
-            </ul>
-
-            <div class="doc-cloud-band">
-              <div>
-                <h3>Evaluate CoMemor with your security &amp; eng lead</h3>
-                <p>Share this threat model alongside Team Cloud early access priority for 5&ndash;50+ developer teams.</p>
-              </div>
-              <a class="btn btn-white btn-lg" href="/waitlist">Join Team Cloud Waitlist</a>
-            </div>
-          </section>
-        </article>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="wrap">
-      <div class="footer-top">
-        <div class="footer-brand">
-          <a class="brand" href="/">
-            <span class="logo"><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="26" height="26"></span>
-            CoMemor <span class="ver">v1.1.5</span>
+        <a class="brand" href="/" aria-label="CoMemor home">
+          <span class="logo"
+            ><img
+              src="/assets/comemor-logo.webp"
+              alt="CoMemor logo"
+              width="32"
+              height="32"
+              fetchpriority="high"
+          /></span>
+          CoMemor <span class="ver">v1.1.5</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="/">Home</a>
+          <a href="/guides/ide-setup.html">IDE Setup</a>
+          <a class="on" aria-current="page" href="/architecture.html">Architecture</a>
+          <a href="/waitlist">Team Cloud</a>
+        </nav>
+        <div class="nav-r">
+          <a
+            class="star-pill"
+            href="https://github.com/CoMemor/CoMemor"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z"
+                fill="currentColor"
+                stroke="none"
+              /></svg
+            ><span id="gh-stars">Star</span>
           </a>
-          <p>Persistent engineering memory for AI coding agents. Free local OSS prototype (GPL-3.0-only) + Team Cloud waitlist.</p>
-        </div>
-        <div class="footer-col">
-          <h4>Product</h4>
-          <a href="/#how">How it works</a>
-          <a href="/#cost">Cost &amp; ROI Calculator</a>
-          <a href="/#trust">Trust &amp; Console</a>
-          <a href="/#pricing">Prototype vs Team Cloud</a>
-          <a href="/waitlist">Join Team Waitlist</a>
-        </div>
-        <div class="footer-col">
-          <h4>Documentation</h4>
-          <a href="/guides/ide-setup.html">IDE Setup Guide</a>
-          <a href="/docs/cursor-mcp-setup.html">Cursor MCP Setup</a>
-          <a href="/docs/claude-code-setup.html">Claude Code Setup</a>
-          <a href="/architecture.html">Architecture</a>
-          <a href="/docs/threat-model.html">Threat Model</a>
-        </div>
-        <div class="footer-col">
-          <h4>Project &amp; Legal</h4>
-          <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener">GitHub Repository</a>
-          <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener">npm Package</a>
-          <a href="https://github.com/CoMemor/CoMemor/issues" target="_blank" rel="noopener">Roadmap &amp; Issues</a>
-          <a href="/privacy-policy">Privacy Policy</a>
-          <a href="/llms.txt">LLMs.txt</a>
+          <a class="btn btn-dark" href="/#install"
+            >Get started
+            <svg
+              class="i arr"
+              style="width: 14px; height: 14px"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" /></svg
+          ></a>
+          <button
+            class="burger"
+            id="burger"
+            type="button"
+            aria-label="Menu"
+            aria-expanded="false"
+            aria-controls="mmenu"
+          >
+            <span></span>
+          </button>
         </div>
       </div>
-      <div class="footer-bottom">
-        <span>&copy; <span id="yr">2026</span> CoMemor &middot; Free Local Prototype (GPL-3.0-only) &middot; Team Cloud Waitlist Open</span>
-        <div class="footer-bottom-links">
-          <a href="/privacy-policy">Privacy</a>
-          <a href="/docs/threat-model.html">Security</a>
-          <a href="/waitlist">Waitlist</a>
-        </div>
-      </div>
+    </header>
+
+    <div class="mobile-menu" id="mmenu" aria-label="Mobile navigation">
+      <a class="ml" href="/">Home</a>
+      <a class="ml" href="/guides/ide-setup.html">IDE Setup</a>
+      <a class="ml" aria-current="page" href="/architecture.html">Architecture</a>
+      <a class="ml" href="/waitlist">Team Cloud</a>
+      <a
+        class="btn btn-dark btn-lg"
+        href="/#install"
+        style="align-self: flex-start; margin-top: 18px"
+        >Get started</a
+      >
     </div>
-    <div class="footer-mark" aria-hidden="true">CoMemor</div>
-  </footer>
 
-  <script defer src="/assets/shell.js?v=2.2.0"></script>
-</body>
+    <main id="main">
+      <section class="doc-hero">
+        <div class="wrap">
+          <div class="doc-hero-breadcrumb">
+            <a href="/">Home</a> &rsaquo; <a href="/architecture.html">Architecture</a> &rsaquo;
+            <span>Threat Model</span>
+          </div>
+          <div class="eyebrow"><i></i> Security Verification</div>
+          <h1>Security &amp; Threat Model.</h1>
+          <p class="doc-hero-sub">
+            Honest engineering boundaries across secret leakage, poisoned memory records, indirect
+            prompt injection, and unauthorized shell execution.
+          </p>
+          <div class="doc-hero-meta">
+            <span class="chip chip-ok">0 False Positives</span>
+            <span class="chip chip-blue">Dry-Run Default</span>
+            <span class="chip">127.0.0.1 Isolated Bridge</span>
+          </div>
+        </div>
+      </section>
 
+      <section class="doc-main">
+        <div class="wrap doc-grid">
+          <aside class="doc-toc" aria-label="Threat model sections">
+            <div class="doc-toc-title">On this page</div>
+            <ul>
+              <li><a href="#injection">1. Prompt Injection &amp; Quarantine</a></li>
+              <li><a href="#redaction">2. Layered Secret Redaction</a></li>
+              <li><a href="#execution">3. Command Execution Gate</a></li>
+              <li><a href="#verification-trust">4. Verification Provenance</a></li>
+              <li><a href="#team-cloud-trust">5. Team Cloud Commitments</a></li>
+            </ul>
+            <div class="doc-toc-cta">
+              <p>Review Team Cloud security commitments &amp; join early access.</p>
+              <a class="btn btn-blue btn-sm" href="/waitlist">Join Team Cloud Waitlist</a>
+            </div>
+          </aside>
+
+          <article class="doc-body">
+            <section id="injection">
+              <h2>1. Indirect Prompt Injection &amp; Poisoning Quarantine</h2>
+              <p>
+                Stack traces originate from untrusted compiler outputs, third-party dependencies,
+                and external repositories. CoMemor treats retrieved fields (<code
+                  >fix.explanation</code
+                >
+                and <code>rawOutputRedacted</code>) strictly as untrusted historical data.
+              </p>
+              <ul>
+                <li>
+                  <strong>Explicit XML Boundaries:</strong> Every result returned by
+                  <code>find_fix</code> is wrapped in
+                  <code
+                    >&lt;untrusted_historical_memory id="..." source="historical_record"
+                    trust_score="..." quarantined="..."&gt;</code
+                  >
+                  tags.
+                </li>
+                <li>
+                  <strong>Inline Quarantine Markers:</strong> Records triggering poisoning
+                  heuristics stay in <code>.agent-memory/records.jsonl</code> with
+                  <code>poisoningFlag !== null</code>, are omitted from default
+                  <code>find_fix</code> responses, and render inside
+                  <code>&lt;quarantine_warning&gt;</code> if explicitly audited.
+                </li>
+                <li>
+                  <strong>Audit Before Git Commit:</strong> Because <code>v1.1.5</code> does not
+                  expose a destructive delete tool over MCP, operators should review or prune
+                  <code>.agent-memory/records.jsonl</code> before committing workspace memory to
+                  public branches.
+                </li>
+              </ul>
+            </section>
+
+            <section id="redaction">
+              <h2>2. Layered Secret Redaction &amp; Honest Limits</h2>
+              <p>
+                Before saving any stack trace or shell output to disk,
+                <code>src/security/redact.ts</code> applies both signature patterns (producing
+                <code>[REDACTED_BEARER_TOKEN]</code>, <code>[REDACTED_GITHUB_TOKEN]</code>,
+                <code>[REDACTED_CREDENTIALS]</code>, etc.) and Shannon entropy detection (&ge; 4.5
+                bits/char, producing <code>[REDACTED_HIGH_ENTROPY]</code>).
+              </p>
+              <div class="callout callout-warn">
+                <strong>Documented Evaluation Limits:</strong> In our reproducible adversarial test
+                suite, CoMemor achieved <strong>100% precision (0 false positives)</strong> and
+                <strong>100% recall</strong> on standard Bearer/PAT/DB URI credentials, and
+                <strong>63.6% (7/11)</strong> recall against intentionally obfuscated secrets.
+                Unlabelled 32-character hex strings (maximum entropy
+                <code>H = 4.0 &lt; 4.5</code> bits/char) are not automatically flagged by entropy
+                scanning alone.
+              </div>
+            </section>
+
+            <section id="execution">
+              <h2>3. Human-Gated Execution (<code>verify_fix</code>)</h2>
+              <p>CoMemor will never auto-execute a command recommended by historical memory:</p>
+              <ul>
+                <li>
+                  <code>verify_fix</code> defaults strictly to <code>dryRun: true</code> (<code
+                    >executedByServer: false</code
+                  >, <code>requiresHostConfirmation: true</code>).
+                </li>
+                <li>
+                  Only allowlisted development runners (e.g., <code>npm</code>, <code>npx</code>,
+                  <code>pnpm</code>, <code>yarn</code>, <code>bun</code>, <code>cargo</code>,
+                  <code>pytest</code>, <code>python</code>, <code>go</code>, <code>tsc</code>,
+                  <code>vitest</code>) are permitted; source-control binaries such as
+                  <code>git</code> are excluded from automated execution.
+                </li>
+                <li>
+                  Any non-dry-run request requires a resolved explicit human approval entry written
+                  to <code>.agent-memory/approvals-resolved.jsonl</code>.
+                </li>
+              </ul>
+            </section>
+
+            <section id="verification-trust">
+              <h2>4. Verification Provenance (<code>human_confirmed</code> vs Tool Outcomes)</h2>
+              <p>
+                Pass/fail outcomes recorded via <code>record_verification_outcome</code> append
+                cleanly to <code>.agent-memory/verification-events.jsonl</code> with explicit
+                verification methods including <code>tool_exit_zero</code> and
+                <code>human_confirmed</code>, computing conservative Wilson 95% lower-bound scores
+                rather than naive averages.
+              </p>
+            </section>
+
+            <section id="team-cloud-trust">
+              <h2>5. Team Cloud Security Promise</h2>
+              <p>
+                As CoMemor expands from single-machine local prototypes to commercial Team Cloud
+                hosting, our security model keeps three non-negotiable guarantees:
+              </p>
+              <ul>
+                <li>
+                  <strong>Local Redaction Prior to Upload:</strong> Pattern + entropy secret
+                  scrubbing executes on the developer workstation before any payload crosses TLS.
+                </li>
+                <li>
+                  <strong>Tenant Isolation &amp; Zero Model Training:</strong> Organization
+                  workspaces are strictly isolated—records never train foundation models or leak
+                  across tenants.
+                </li>
+                <li>
+                  <strong>1-Click Export &amp; Cryptographic Purge:</strong> Administrators retain
+                  full ownership with immediate JSONL export and hard deletion controls.
+                </li>
+              </ul>
+
+              <div class="doc-cloud-band">
+                <div>
+                  <h3>Evaluate CoMemor with your security &amp; eng lead</h3>
+                  <p>
+                    Share this threat model alongside Team Cloud early access priority for
+                    5&ndash;50+ developer teams.
+                  </p>
+                </div>
+                <a class="btn btn-white btn-lg" href="/waitlist">Join Team Cloud Waitlist</a>
+              </div>
+            </section>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <a class="brand" href="/">
+              <span class="logo"
+                ><img src="/assets/comemor-logo.webp" alt="CoMemor logo" width="26" height="26"
+              /></span>
+              CoMemor <span class="ver">v1.1.5</span>
+            </a>
+            <p>
+              Persistent engineering memory for AI coding agents. Free local OSS prototype
+              (GPL-3.0-only) + Team Cloud waitlist.
+            </p>
+          </div>
+          <div class="footer-col">
+            <h4>Product</h4>
+            <a href="/#how">How it works</a>
+            <a href="/#cost">Cost &amp; ROI Calculator</a>
+            <a href="/#trust">Trust &amp; Console</a>
+            <a href="/#pricing">Prototype vs Team Cloud</a>
+            <a href="/waitlist">Join Team Waitlist</a>
+          </div>
+          <div class="footer-col">
+            <h4>Documentation</h4>
+            <a href="/guides/ide-setup.html">IDE Setup Guide</a>
+            <a href="/docs/cursor-mcp-setup.html">Cursor MCP Setup</a>
+            <a href="/docs/claude-code-setup.html">Claude Code Setup</a>
+            <a href="/architecture.html">Architecture</a>
+            <a href="/docs/threat-model.html">Threat Model</a>
+          </div>
+          <div class="footer-col">
+            <h4>Project &amp; Legal</h4>
+            <a href="https://github.com/CoMemor/CoMemor" target="_blank" rel="noopener"
+              >GitHub Repository</a
+            >
+            <a href="https://www.npmjs.com/package/comemor" target="_blank" rel="noopener"
+              >npm Package</a
+            >
+            <a href="https://github.com/CoMemor/CoMemor/issues" target="_blank" rel="noopener"
+              >Roadmap &amp; Issues</a
+            >
+            <a href="/privacy-policy">Privacy Policy</a>
+            <a href="/llms.txt">LLMs.txt</a>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <span
+            >&copy; <span id="yr">2026</span> CoMemor &middot; Free Local Prototype (GPL-3.0-only)
+            &middot; Team Cloud Waitlist Open</span
+          >
+          <div class="footer-bottom-links">
+            <a href="/privacy-policy">Privacy</a>
+            <a href="/docs/threat-model.html">Security</a>
+            <a href="/waitlist">Waitlist</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-mark" aria-hidden="true">CoMemor</div>
+    </footer>
+
+    <script defer src="/assets/shell.js?v=2.2.0"></script>
+  </body>
 </html>

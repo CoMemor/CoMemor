@@ -12,7 +12,7 @@ C4Context
 
   Person(developer, "Developer", "Interacts with AI coding agents and reviews stored failure-fix records")
   System(mcpHost, "AI Coding Agent / MCP Host", "Drives code generation and invokes MCP tools (Cursor, Claude Desktop, VS Code)")
-  
+
   System_Boundary(b1, "CoMemor System") {
     System(mcpServer, "CoMemor Server", "Stdio MCP server providing memory capture, fingerprinting, retrieval, and policy checks")
     System(dashboard, "Memory Console UI & Bridge", "Local web dashboard (127.0.0.1:4321) auto-launched by CLI for inspecting memory, audit trails, and outcomes")

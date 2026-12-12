@@ -12,13 +12,13 @@
 
 The original CoMemor design stored verification state (`status`, `verifiedAt`, `wilsonLowerBound`) directly on the `MemoryRecord` struct, which lives in the JSONL canonical log. This created several problems:
 
-1. **Dishonest Wilson confidence (F-01):** `verify_fix` was the only path to update verification metadata on a record. Because `verify_fix` is a *policy-only* tool that never executes commands, it could never actually observe a real pass/fail outcome. Any Wilson score computed from `verify_fix` outcomes was meaningless: it reflected policy compliance, not real-world success rates.
+1. **Dishonest Wilson confidence (F-01):** `verify_fix` was the only path to update verification metadata on a record. Because `verify_fix` is a _policy-only_ tool that never executes commands, it could never actually observe a real pass/fail outcome. Any Wilson score computed from `verify_fix` outcomes was meaningless: it reflected policy compliance, not real-world success rates.
 
 2. **Structural confidence gap (C-01):** Agents had no approved mechanism to report that they had run a fix and observed an outcome. The only feedback loop was the agent re-recording a whole new failure (`record_failure`), which loses the connection to the original record.
 
 3. **Immutable record corruption risk:** Rewriting `MemoryRecord.verification` on every outcome would require a mutable-update model on the JSONL log, violating ADR-002's append-only guarantee, or require SQLite as the authoritative store (violating ADR-003).
 
-4. **Caller trust problem:** A CoMemor MCP server cannot independently verify that an outcome occurred. Any outcome must ultimately be a *caller assertion*. The model must be honest about this.
+4. **Caller trust problem:** A CoMemor MCP server cannot independently verify that an outcome occurred. Any outcome must ultimately be a _caller assertion_. The model must be honest about this.
 
 ---
 
@@ -41,13 +41,14 @@ Introduce a **separate append-only event log** (`verification-events.jsonl`) to 
 ### Trust model for outcomes
 
 **All outcomes recorded via `record_verification_outcome` are caller assertions.** The server:
+
 - Accepts the outcome as reported
 - Records the `recordedAt` timestamp authoritatively (server clock, not caller-provided)
 - Accepts an optional `reportedAt` from the caller as metadata only
 - Never independently verifies that the outcome occurred
 - Labels all methods as either `host_reported` or `human_confirmed` — both are caller-originated claims
 
-Consumers of `VerificationSummary.wilsonLowerBound` MUST understand that this score reflects the *stated* success rate of a fix across *reported* attempts, not independently audited outcomes.
+Consumers of `VerificationSummary.wilsonLowerBound` MUST understand that this score reflects the _stated_ success rate of a fix across _reported_ attempts, not independently audited outcomes.
 
 ### Idempotency semantics
 
@@ -66,6 +67,7 @@ The `wilsonLowerBound` is computed from unique attempts (deduplicated by `attemp
 ### Staleness integration
 
 `checkRecordStaleness` is updated to accept an optional `VerificationSummary` parameter. When provided:
+
 - `summary.latestOutcome === 'failed'` → stale reason added
 - `summary.wilsonLowerBound !== null && summary.wilsonLowerBound < 0.4` → low-confidence stale reason added
 
@@ -77,19 +79,19 @@ The original `record.verification.*` fields remain on the struct for backward co
 
 ### `VerificationEvent` (one line per event in `verification-events.jsonl`)
 
-| Field | Type | Notes |
-|---|---|---|
-| `schemaVersion` | `1` | Fixed for this ADR |
-| `eventId` | `string` (UUID v4) | Server-generated, globally unique |
-| `attemptId` | `string` (≤128 chars) | Caller-provided idempotency key |
-| `recordId` | `string` | References `MemoryRecord.id` |
-| `repositoryId` | `string` | Scopes the event; must match record's repo |
-| `outcome` | `'passed' \| 'failed'` | Caller assertion |
-| `method` | `'host_reported' \| 'human_confirmed'` | Caller assertion |
-| `recordedAt` | ISO-8601 | Server clock — authoritative for ordering |
-| `reportedAt` | ISO-8601? | Optional caller-provided timestamp |
-| `evidenceRef` | `string?` (≤512 chars) | Bounded reference; never raw logs |
-| `note` | `string?` (≤1024 chars) | Optional; redacted before storage |
+| Field           | Type                                   | Notes                                      |
+| --------------- | -------------------------------------- | ------------------------------------------ |
+| `schemaVersion` | `1`                                    | Fixed for this ADR                         |
+| `eventId`       | `string` (UUID v4)                     | Server-generated, globally unique          |
+| `attemptId`     | `string` (≤128 chars)                  | Caller-provided idempotency key            |
+| `recordId`      | `string`                               | References `MemoryRecord.id`               |
+| `repositoryId`  | `string`                               | Scopes the event; must match record's repo |
+| `outcome`       | `'passed' \| 'failed'`                 | Caller assertion                           |
+| `method`        | `'host_reported' \| 'human_confirmed'` | Caller assertion                           |
+| `recordedAt`    | ISO-8601                               | Server clock — authoritative for ordering  |
+| `reportedAt`    | ISO-8601?                              | Optional caller-provided timestamp         |
+| `evidenceRef`   | `string?` (≤512 chars)                 | Bounded reference; never raw logs          |
+| `note`          | `string?` (≤1024 chars)                | Optional; redacted before storage          |
 
 ### `VerificationSummary` (derived, never stored)
 
@@ -100,6 +102,7 @@ Computed from the event log on demand. Deduplicates by `attemptId` (first event 
 ## Consequences
 
 ### Positive
+
 - Wilson scores are now honest: they reflect real caller-reported outcomes, not policy checks.
 - Full outcome history is preserved and auditable.
 - Idempotency prevents double-counting from retries.
@@ -107,11 +110,13 @@ Computed from the event log on demand. Deduplicates by `attemptId` (first event 
 - Event store is independently recoverable (survives SQLite wipe).
 
 ### Negative / Trade-offs
+
 - A second JSONL file must be managed (backed up, included in recovery procedures).
 - Summaries require scanning the event log on each call (acceptable at current scale; can be cached later).
 - Outcomes remain caller assertions — the server cannot verify them independently. This is an inherent limitation of the trust model, not a defect.
 
 ### Neutral
+
 - `verifiedFixesCount` in `MemoryStatsOutput` becomes a deprecated alias for `successfulVerificationsCount`. Callers should migrate to the new fields.
 
 ---

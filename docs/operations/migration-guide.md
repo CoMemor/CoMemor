@@ -33,6 +33,7 @@ Update `.gitignore` in target repositories to also ignore the dashboard coordina
 `.agent-memory/index.db` is strictly a derived full-text search cache (FTS5). Your canonical history lives in `.agent-memory/records.jsonl` and `.agent-memory/verification-events.jsonl`.
 
 To rebuild from scratch:
+
 ```bash
 # 1. Ensure CoMemor and dashboard processes are stopped
 rm .agent-memory/index.db*
@@ -68,6 +69,7 @@ Ensure Node.js **`>= 22.5.0`** is active in the environment used by your MCP hos
 ## 4. Normalizer Version Upgrades
 
 Normalizer rules are versioned (`CURRENT_NORMALIZER_VERSION = 1`).
+
 - The `records` SQLite table stores `normalizer_version` per entry.
 - Fingerprints use `sha256(normalizerVersion + "\0" + commandFamily + "\0" + normalizedOutput)`.
 - Future normalizer bumps preserve existing v1 records while re-indexing cleanly without silent fingerprint collisions.
