@@ -18,7 +18,6 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/comemor"><img alt="npm version" src="https://img.shields.io/npm/v/comemor?color=1a73e8&label=npm"></a>
   <a href="https://www.npmjs.com/package/comemor"><img alt="npm downloads" src="https://img.shields.io/npm/dm/comemor?color=1e8e3e"></a>
-  <a href="https://github.com/CoMemor/CoMemor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/CoMemor/CoMemor/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://nodejs.org"><img alt="Node 22.5+" src="https://img.shields.io/badge/node-%E2%89%A5%2022.5-5fa04e"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-blue"></a>
   <a href="https://github.com/CoMemor/CoMemor/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/CoMemor/CoMemor?style=flat&color=f9ab00"></a>
