@@ -61,16 +61,6 @@ main>section[id] {
   scroll-margin-top: 66px
 }
 
-@media (pointer: coarse) {
-  html.js {
-    scroll-snap-type: y proximity
-  }
-
-  main>section[id] {
-    scroll-snap-align: start
-  }
-}
-
 body {
   font-family: var(--body);
   font-size: 16px;

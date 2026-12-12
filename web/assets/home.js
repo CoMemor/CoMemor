@@ -34,7 +34,7 @@
     });
   });
 
-  /* ---------- nav, progress, smooth magnetic scroll, scroll-sync, menu, anchors, stars, year ---------- */
+  /* ---------- nav, progress, smooth scroll, scroll-sync, menu, anchors, stars, year ---------- */
   var nav = $('nav'), bar = $('progress');
   var heroSec = document.querySelector('.hero');
   var syncSecs = qa('main > section[id]');
@@ -46,15 +46,22 @@
 
   function updateScrollSync(y) {
     var vh = window.innerHeight || 800, nh = navH(), max = maxScroll();
+    var secRects = syncSecs.map(function (sec) { return sec.getBoundingClientRect(); });
+    var elRects = RM ? [] : scEls.map(function (el) { return el.getBoundingClientRect(); });
+
     if (nav) nav.classList.toggle('scrolled', y > 8);
     if (bar) bar.style.setProperty('--p', max > 0 ? clamp(0, 1, y / max).toFixed(4) : '0');
 
-    syncSecs.forEach(function (sec) {
-      var r = sec.getBoundingClientRect();
+    syncSecs.forEach(function (sec, i) {
+      var r = secRects[i];
       var par = sec === heroSec
         ? clamp(0, 1, y / Math.max(240, vh * 0.72))
         : clamp(-1, 1, (r.top - nh) / Math.max(240, vh * 0.85));
-      sec.style.setProperty('--par', par.toFixed(4));
+      var v = par.toFixed(4);
+      if (sec._par !== v) {
+        sec._par = v;
+        sec.style.setProperty('--par', v);
+      }
     });
 
     if (RM) return;
@@ -63,24 +70,34 @@
     var endLine = Math.min(vh * 0.66, nh + 420);
     var span = Math.max(120, startLine - endLine);
 
-    scEls.forEach(function (el) {
-      var r = el.getBoundingClientRect();
+    scEls.forEach(function (el, i) {
+      var r = elRects[i];
       var d = parseFloat(el.style.getPropertyValue('--d')) || 0;
       var step = el.tagName === 'DETAILS' ? 18 : 30;
       var raw = (startLine - (r.top + d * step)) / span;
       var t = (atBottom && r.top < vh) ? 1 : clamp(0, 1, raw);
       var enter = t * t * (3 - 2 * t);
-      el.style.setProperty('--enter', enter.toFixed(4));
+      var v = enter.toFixed(4);
+      if (el._enter !== v) {
+        el._enter = v;
+        el.style.setProperty('--enter', v);
+      }
     });
   }
 
-  var yCurrent = window.scrollY || 0, yTarget = yCurrent, lastWrittenY = yCurrent;
+  var yCurrent = window.scrollY || 0, yTarget = yCurrent;
+  var rangeMin = yCurrent, rangeMax = yCurrent;
   var wheelActive = false, anchorAnim = null, rafId = 0, lastTick = 0;
-  var syncRaf = 0, wheelGestureUntil = 0;
+  var syncRaf = 0, trackpadUntil = 0;
   var isLanding = !!$('stage');
 
   function canScrollContainer(el, dy) {
+    var term = $('term');
     while (el && el !== document.body && el !== document.documentElement) {
+      if (el.id === 'termBody' && term && !term.contains(document.activeElement)) {
+        el = el.parentElement;
+        continue;
+      }
       var st = window.getComputedStyle(el);
       var oy = st.overflowY;
       if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) {
@@ -90,6 +107,18 @@
       el = el.parentElement;
     }
     return false;
+  }
+
+  function resetScrollRange(y) {
+    rangeMin = y;
+    rangeMax = y;
+  }
+
+  function writeScrollY(ny) {
+    if (ny < rangeMin) rangeMin = ny;
+    if (ny > rangeMax) rangeMax = ny;
+    window.scrollTo(0, ny);
+    updateScrollSync(ny);
   }
 
   function cancelScrollMotion() {
@@ -103,11 +132,13 @@
     if (RM || Math.abs(dest - from) < 1.5) {
       cancelScrollMotion();
       window.scrollTo(0, dest);
-      yCurrent = yTarget = lastWrittenY = dest;
+      yCurrent = yTarget = dest;
+      resetScrollRange(dest);
       updateScrollSync(dest);
       return;
     }
     wheelActive = false;
+    resetScrollRange(from);
     anchorAnim = { from: from, to: dest, start: performance.now(), dur: dur || 580 };
     startLoop();
   }
@@ -121,10 +152,8 @@
       var p = clamp(0, 1, (now - anchorAnim.start) / anchorAnim.dur);
       var ease = 1 - Math.pow(1 - p, 3.5);
       var ny = anchorAnim.from + (anchorAnim.to - anchorAnim.from) * ease;
-      lastWrittenY = ny;
       yCurrent = yTarget = ny;
-      window.scrollTo(0, ny);
-      updateScrollSync(ny);
+      writeScrollY(ny);
       if (p < 1) { startLoop(); return; }
       anchorAnim = null;
       lastTick = 0;
@@ -135,18 +164,14 @@
       var diff = yTarget - yCurrent;
       if (Math.abs(diff) < 0.6) {
         yCurrent = yTarget;
-        lastWrittenY = yCurrent;
-        window.scrollTo(0, yCurrent);
-        updateScrollSync(yCurrent);
+        writeScrollY(yCurrent);
         wheelActive = false;
         lastTick = 0;
         return;
       }
-      var alpha = 1 - Math.exp(-9.8 * dt);
+      var alpha = 1 - Math.exp(-10.5 * dt);
       yCurrent += diff * alpha;
-      lastWrittenY = yCurrent;
-      window.scrollTo(0, yCurrent);
-      updateScrollSync(yCurrent);
+      writeScrollY(yCurrent);
       startLoop();
       return;
     }
@@ -176,20 +201,22 @@
       if (!dy) return;
 
       var now = performance.now();
-      var isMouseWheel = e.deltaMode !== 0 || Math.abs(dy) >= 40 || now < wheelGestureUntil;
-      if (isMouseWheel) {
-        e.preventDefault();
-        wheelGestureUntil = now + 220;
-        anchorAnim = null;
-        if (!wheelActive) {
-          yCurrent = yTarget = window.scrollY || 0;
-          wheelActive = true;
-        }
-        yTarget = clamp(0, maxScroll(), yTarget + dy);
-        startLoop();
-      } else {
+      var isTrackpad = (e.deltaMode === 0 && (Math.abs(dy) < 48 || Math.abs(e.deltaX) > 0 || !Number.isInteger(e.deltaY))) || now < trackpadUntil;
+      if (isTrackpad) {
+        trackpadUntil = now + 350;
         cancelScrollMotion();
+        return;
       }
+
+      e.preventDefault();
+      anchorAnim = null;
+      if (!wheelActive) {
+        yCurrent = yTarget = window.scrollY || 0;
+        resetScrollRange(yCurrent);
+        wheelActive = true;
+      }
+      yTarget = clamp(0, maxScroll(), yTarget + dy);
+      startLoop();
     }, { passive: false });
 
     window.addEventListener('pointerdown', cancelScrollMotion, { passive: true });
@@ -202,9 +229,10 @@
   window.addEventListener('scroll', function () {
     var y = window.scrollY || 0;
     if (wheelActive || anchorAnim) {
-      if (Math.abs(y - lastWrittenY) > 6) {
+      if (y < rangeMin - 8 || y > rangeMax + 8) {
         cancelScrollMotion();
         yCurrent = yTarget = y;
+        resetScrollRange(y);
       } else {
         return;
       }
