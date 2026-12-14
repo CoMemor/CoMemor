@@ -45,6 +45,18 @@ const AUTH_HEADER_REGEX =
 const ENV_SECRET_ASSIGNMENT_REGEX =
   /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[^\r\n])*\3|[^\s\r\n]+)/gim;
 
+/**
+ * JSON-shaped credentials: `{"password": "hunter2"}`, `{"api_key":"..."}`.
+ * Agents pass JSON bodies on command lines (`curl -d`, webhook payloads) far
+ * more often than shell assignments, and the assignment rule above only
+ * understands `KEY=value`.
+ */
+const JSON_SECRET_REGEX =
+  /"([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)[A-Za-z0-9_]*)"\s*:\s*"((?:[^"\\]|\\.)*)"/gi;
+
+/** JSON keys that look secret-ish but hold configuration, not credentials. */
+const JSON_SECRET_EXCLUSIONS = /_(LENGTH|MIN|MAX|EXPIRY|COUNT|TIMEOUT|TYPE|URL|ENABLED|REQUIRED)$/i;
+
 /** Database and service connection strings with credentials (postgres, mysql, mongodb, redis, etc.) */
 const URI_CREDENTIALS_REGEX = /((?:[a-zA-Z+]+):\/\/)[^\s:@]+:[^\s:@]+(@[^\s'"]+)/g;
 
@@ -93,6 +105,10 @@ export function redactSensitiveData(text: string): string {
     },
   );
   sanitized = sanitized.replace(ENV_SECRET_ASSIGNMENT_REGEX, '$1$2[REDACTED_ENV_SECRET]');
+  sanitized = sanitized.replace(JSON_SECRET_REGEX, (match: string, key: string) => {
+    if (JSON_SECRET_EXCLUSIONS.test(key)) return match;
+    return `"${key}": "[REDACTED_JSON_SECRET]"`;
+  });
   sanitized = sanitized.replace(URI_CREDENTIALS_REGEX, '$1[REDACTED_CREDENTIALS]$2');
   sanitized = sanitized.replace(JWT_REGEX, '[REDACTED_JWT]');
 
