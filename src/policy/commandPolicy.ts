@@ -168,20 +168,22 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'python':
-    case 'python3':
+    case 'python3': {
+      const invocation = parsePythonInvocation(args);
       // Check for script argument (not -m flag)
       if (args.some((a) => !a.startsWith('-') && (a.endsWith('.py') || a.includes('/')))) {
         risk = 'medium';
         reasons.push(
           `Invoking a Python script file executes arbitrary code at the discretion of that script's author.`,
         );
-      } else if (args.includes('-m')) {
+      } else if (invocation.moduleToken) {
         risk = 'medium';
         reasons.push(
           `'python -m <module>' executes a Python module that may perform arbitrary operations.`,
         );
       }
       break;
+    }
 
     case 'go':
       if (sub === 'run') {
@@ -286,6 +288,173 @@ export function tokenizeCommand(
   }
 
   return { ok: true, tokens };
+}
+
+/**
+ * Binaries that can execute inline source supplied on the command line.
+ * `python2` and `node` are included defensively: neither is allowlisted today,
+ * so the check is unreachable for them, but the guard should not disappear if
+ * the allowlist grows.
+ */
+const PYTHON_BINARIES = new Set(['python', 'python3', 'python2']);
+const JS_INLINE_CODE_BINARIES = new Set(['node', 'bun', 'bunx']);
+
+/**
+ * Structural view of one argument vector entry, parsed without a shell.
+ *
+ * CoMemor never runs a shell, but the allowlisted binaries parse their own
+ * arguments, so a value the binary reads as a path or as code can hide inside
+ * a token: `--project=../x` (inline value), `-p../x` (attached short-option
+ * value) or `-Ic` (short-option cluster). String heuristics over the raw token
+ * miss those forms, so argument analysis walks the token structure instead.
+ */
+export interface ArgumentPathCandidate {
+  /** The argument token exactly as the host will pass it to the binary. */
+  token: string;
+  /** A substring of that token the binary may interpret as a filesystem path. */
+  value: string;
+}
+
+/**
+ * Lists every substring of an argument vector that an allowlisted binary may
+ * interpret as a filesystem path.
+ *
+ * - `--flag=value` yields `value`.
+ * - A short-option cluster (`-p../x`, `-Ic`) yields the body after the leading
+ *   `-` and the body after its first flag letter, because which letter takes a
+ *   value is binary-specific.
+ * - A positional argument yields the whole token and, when it contains `=`
+ *   (`out=../x`, `dir=1/gen.py`), also the text after the first `=`.
+ * - Everything after a `--` separator is positional.
+ */
+export function argumentPathCandidates(args: string[]): ArgumentPathCandidate[] {
+  const candidates: ArgumentPathCandidate[] = [];
+  let afterSeparator = false;
+
+  for (const token of args) {
+    if (!afterSeparator && token === '--') {
+      afterSeparator = true;
+      continue;
+    }
+
+    if (!afterSeparator && token.startsWith('--')) {
+      const separator = token.indexOf('=');
+      if (separator !== -1) {
+        candidates.push({ token, value: token.slice(separator + 1) });
+      }
+      continue;
+    }
+
+    if (!afterSeparator && token.startsWith('-') && token.length > 1) {
+      // Which letter of a short-option cluster takes a value is binary-specific,
+      // so the value may start at the first flag letter (`-p../x`, the whole
+      // body) or after it (`-Ic`). Both interpretations are checked.
+      const lastSplit = Math.min(2, token.length - 1);
+      for (let i = 1; i <= lastSplit; i++) {
+        candidates.push({ token, value: token.slice(i) });
+      }
+      continue;
+    }
+
+    candidates.push({ token, value: token });
+    const separator = token.indexOf('=');
+    if (separator !== -1) {
+      candidates.push({ token, value: token.slice(separator + 1) });
+    }
+  }
+
+  return candidates;
+}
+
+/** CPython short options that consume the rest of the token, or the next token, as a value. */
+const PYTHON_VALUE_OPTIONS = new Set(['W', 'X']);
+
+export interface PythonInvocation {
+  /** Token that makes CPython execute inline code (`-c`, `-cprint(1)`, `-Ic`). */
+  inlineCodeToken?: string;
+  /** Token that puts CPython into module mode (`-m`, `-mhttp.server`). */
+  moduleToken?: string;
+}
+
+/**
+ * Scans the leading options of a CPython command line the way CPython does:
+ * short options may be clustered (`-Ic`), `-c` may carry the code attached
+ * (`-cprint(1)`), and `-W`/`-X` swallow the rest of the token, or the next
+ * token, as their value, so a `c` inside those values is not a flag.
+ *
+ * See the CPython command-line docs for `-c`, `-m`, `-W` and `-X`.
+ */
+export function parsePythonInvocation(args: string[]): PythonInvocation {
+  let valueFollows = false;
+
+  for (const token of args) {
+    if (valueFollows) {
+      valueFollows = false; // this token is the value of a preceding -W/-X
+      continue;
+    }
+
+    if (token === '--') {
+      return {};
+    }
+    if (token.startsWith('--')) {
+      continue; // CPython's long options take no separate value
+    }
+    if (!token.startsWith('-') || token === '-') {
+      return {}; // a script path (or stdin) ends option parsing
+    }
+
+    for (let i = 1; i < token.length; i++) {
+      const flag = token.charAt(i);
+      if (PYTHON_VALUE_OPTIONS.has(flag)) {
+        valueFollows = i === token.length - 1;
+        break;
+      }
+      if (flag === 'c') {
+        return { inlineCodeToken: token };
+      }
+      if (flag === 'm') {
+        return { moduleToken: token };
+      }
+    }
+  }
+
+  return {};
+}
+
+/**
+ * bun/bunx/node flags that execute inline source or evaluate an expression:
+ * `-e`/`--eval` and `-p`/`--print`, including attached (`-e1`) and inline
+ * (`--eval=1`) forms.
+ */
+const JS_INLINE_CODE_LONG_OPTIONS = ['--eval', '--print'];
+const JS_INLINE_CODE_SHORT_OPTIONS = new Set(['e', 'p']);
+
+export function findJsInlineCodeToken(args: string[]): string | null {
+  for (const token of args) {
+    if (token === '--') {
+      return null;
+    }
+
+    if (token.startsWith('--')) {
+      const name = token.split('=')[0] ?? token;
+      if (JS_INLINE_CODE_LONG_OPTIONS.includes(name)) {
+        return token;
+      }
+      continue;
+    }
+
+    if (!token.startsWith('-') || token.length < 2) {
+      continue;
+    }
+
+    for (let i = 1; i < token.length; i++) {
+      if (JS_INLINE_CODE_SHORT_OPTIONS.has(token.charAt(i))) {
+        return token;
+      }
+    }
+  }
+
+  return null;
 }
 
 function isWindowsDrivePath(p: string): boolean {
@@ -416,30 +585,30 @@ export class CommandPolicyEngine {
       };
     }
 
-    // 4. Reject inline code execution flags (-c, -e, --eval)
-    if (['python', 'python3', 'python2'].includes(binary)) {
-      if (args.some((arg) => arg === '-c' || arg.startsWith('-c='))) {
+    // 4. Reject inline code execution flags (-c, -e, --eval, --print), including
+    //    attached (`-cprint(1)`) and clustered (`-Ic`) forms.
+    if (PYTHON_BINARIES.has(binary)) {
+      const { inlineCodeToken } = parsePythonInvocation(args);
+      if (inlineCodeToken) {
         return {
           allowed: false,
           reason: `Inline code execution flag (-c) is prohibited for ${binary}`,
           risk: 'high',
-          riskReasons: [`'${binary} -c' executes arbitrary inline code. Strictly prohibited.`],
+          riskReasons: [
+            `'${binary} ${inlineCodeToken}' executes arbitrary inline code. Strictly prohibited.`,
+          ],
         };
       }
     }
-    if (['node', 'bun', 'bunx'].includes(binary)) {
-      if (
-        args.some(
-          (arg) =>
-            arg === '-e' || arg === '--eval' || arg.startsWith('-e=') || arg.startsWith('--eval='),
-        )
-      ) {
+    if (JS_INLINE_CODE_BINARIES.has(binary)) {
+      const inlineCodeToken = findJsInlineCodeToken(args);
+      if (inlineCodeToken) {
         return {
           allowed: false,
-          reason: `Inline code evaluation flag (-e/--eval) is prohibited for ${binary}`,
+          reason: `Inline code evaluation flag (-e/--eval/--print) is prohibited for ${binary}`,
           risk: 'high',
           riskReasons: [
-            `'${binary} -e/--eval' executes arbitrary inline code. Strictly prohibited.`,
+            `'${binary} ${inlineCodeToken}' executes arbitrary inline code. Strictly prohibited.`,
           ],
         };
       }
@@ -461,30 +630,28 @@ export class CommandPolicyEngine {
       }
     }
 
-    // 6. Path containment checks on all arguments
-    for (const arg of args) {
-      const candidates = arg.includes('=') ? [arg.slice(arg.indexOf('=') + 1)] : [arg];
-      for (const cand of candidates) {
-        if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
+    // 6. Path containment checks on every substring a binary may read as a path
+    for (const { token, value } of argumentPathCandidates(args)) {
+      if (value.length === 0) continue;
 
-        const isPathLike =
-          cand.includes('/') ||
-          cand.includes('\\') ||
-          cand.includes('..') ||
-          path.isAbsolute(cand) ||
-          isWindowsDrivePath(cand) ||
-          isUncPath(cand);
+      const isPathLike =
+        value.includes('/') ||
+        value.includes('\\') ||
+        value.includes('..') ||
+        path.isAbsolute(value) ||
+        isWindowsDrivePath(value) ||
+        isUncPath(value);
 
-        if (isPathLike && isOutsideWorkspace(this.workspaceRoot, cand)) {
-          return {
-            allowed: false,
-            reason: `Workspace escape attempt detected in argument: '${arg}' (resolves outside workspace root)`,
-            risk: 'high',
-            riskReasons: [
-              `Argument '${arg}' resolves outside the workspace root. Path traversal is prohibited.`,
-            ],
-          };
-        }
+      if (isPathLike && isOutsideWorkspace(this.workspaceRoot, value)) {
+        const attached = token === value ? '' : ` (attached value '${value}')`;
+        return {
+          allowed: false,
+          reason: `Workspace escape attempt detected in argument: '${token}'${attached} (resolves outside workspace root)`,
+          risk: 'high',
+          riskReasons: [
+            `Argument '${token}' resolves outside the workspace root. Path traversal is prohibited.`,
+          ],
+        };
       }
     }
 

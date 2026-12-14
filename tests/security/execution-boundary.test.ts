@@ -127,14 +127,18 @@ describe('Execution Boundary — Inline Code Execution Prohibition', () => {
   it('blocks bun -e inline evaluation', () => {
     const result = engine.validateCommand('bun -e "console.log(process.version)"');
     expect(result.allowed).toBe(false);
-    expect(result.reason).toContain('Inline code evaluation flag (-e/--eval) is prohibited');
+    expect(result.reason).toContain(
+      'Inline code evaluation flag (-e/--eval/--print) is prohibited',
+    );
     expect(result.risk).toBe('high');
   });
 
   it('blocks bun --eval inline evaluation', () => {
     const result = engine.validateCommand('bun --eval "console.log(1)"');
     expect(result.allowed).toBe(false);
-    expect(result.reason).toContain('Inline code evaluation flag (-e/--eval) is prohibited');
+    expect(result.reason).toContain(
+      'Inline code evaluation flag (-e/--eval/--print) is prohibited',
+    );
     expect(result.risk).toBe('high');
   });
 });

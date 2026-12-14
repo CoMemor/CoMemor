@@ -87,7 +87,7 @@
 - **Threat:** An agent executes malicious commands via `verify_fix` or is hijacked via Persisted-Retrieval Poisoning.
 - **Mitigation:**
   - In-Process Execution Disabled: CoMemor does not execute remediation commands directly in-process. `verify_fix` acts as an advisory policy validation and risk assessment engine that returns a structured command proposal with required user-confirmation metadata (`requiresHostConfirmation: true`, `executedByServer: false`). Command execution remains strictly with the host IDE/agent under its native approval flow.
-  - Command Policy Engine: Prohibits shell metacharacters and chaining, destructive commands, inline code execution flags (`python -c`, `bun -e`), unvetted remote URLs/downloads, and workspace path escapes.
+  - Command Policy Engine: Prohibits shell metacharacters and chaining, destructive commands, inline code execution flags in plain, attached and clustered forms (`python -c`, `python -cprint(1)`, `python -Ic`, `bun -e`, `bun --print`), unvetted remote URLs/downloads, and workspace path escapes.
   - Persisted-Retrieval Poisoning Defense (ADR-009): Sanitization envelopes around untrusted outputs, heuristic flagging for prompt injection tokens, and provenance-weighted trust decay.
 
 ---
