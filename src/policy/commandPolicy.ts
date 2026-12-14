@@ -116,7 +116,13 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'npm':
-      if (sub === 'install' || sub === 'i' || sub === 'ci') {
+      if (sub === 'exec' || sub === 'x') {
+        risk = 'high';
+        reasons.push(
+          `'npm ${sub}' runs a package that may not be installed in this project, ` +
+            `so the package author controls the executed code. Review the package source before running.`,
+        );
+      } else if (sub === 'install' || sub === 'i' || sub === 'ci') {
         risk = 'medium';
         reasons.push(
           `'npm install' executes package lifecycle scripts (preinstall, install, postinstall) ` +
@@ -168,7 +174,13 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'bun':
-      if (sub === 'add' || sub === 'install') {
+      if (sub === 'x') {
+        risk = 'high';
+        reasons.push(
+          `'bun x' downloads and executes a remote package, the same as 'bunx'. ` +
+            `The package author controls the executed code. Review the package source before running.`,
+        );
+      } else if (sub === 'add' || sub === 'install') {
         risk = 'medium';
         reasons.push(
           `'bun add/install' executes package lifecycle scripts controlled by package authors.`,
