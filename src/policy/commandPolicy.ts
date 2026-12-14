@@ -504,6 +504,23 @@ export function findNpmCallToken(args: string[]): string | null {
   return null;
 }
 
+/**
+ * Shell expansion in an argument: `~/x` (home-relative) or `$VAR` / `${VAR}`.
+ * CoMemor never runs a shell, but the host agent executes the proposal under
+ * its own shell, which is why `;`, `|` and `$(...)` are already prohibited. A
+ * bare `$VAR` or `~` in a path is the same class: it can expand to a location
+ * outside the workspace, so the containment check cannot see it.
+ */
+export function hasShellExpansion(argument: string): boolean {
+  if (/^~[^\s]*$/.test(argument) && /[\\/]/.test(argument)) {
+    return true;
+  }
+  if (argument.includes('~/') || argument.includes('~\\')) {
+    return true;
+  }
+  return /\$\{?[A-Za-z_]/.test(argument);
+}
+
 function isWindowsDrivePath(p: string): boolean {
   return /^[a-zA-Z]:(?:[\\/]|$)/.test(p);
 }
@@ -713,6 +730,20 @@ export class CommandPolicyEngine {
           risk: 'high',
           riskReasons: [
             `Argument '${token}' resolves outside the workspace root. Path traversal is prohibited.`,
+          ],
+        };
+      }
+    }
+
+    // 6b. Reject arguments the host's shell would expand before the binary sees them
+    for (const arg of args) {
+      if (hasShellExpansion(arg)) {
+        return {
+          allowed: false,
+          reason: `Shell-expandable path segment in argument: '${arg}' (resolves outside the workspace once the host's shell expands it)`,
+          risk: 'high',
+          riskReasons: [
+            `Argument '${arg}' contains a shell expansion (\`~\` or \`$VAR\`), so the path it names cannot be containment-checked. Prohibited.`,
           ],
         };
       }
