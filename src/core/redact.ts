@@ -29,6 +29,15 @@ const PEM_KEY_REGEX = /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]
 const BEARER_AUTH_REGEX = /Authorization:\s*Bearer\s+[^\s'"]+/gi;
 
 /**
+ * Authorization headers with any scheme (Basic, Digest, Negotiate, Token, ...),
+ * including Proxy-Authorization. The Bearer rule above keeps its specific
+ * marker; this rule covers every other scheme and redacts the rest of the line,
+ * because Digest-style headers carry several comma-separated credential fields.
+ */
+const AUTH_HEADER_REGEX =
+  /((?:proxy-)?authorization\s*:\s*)([A-Za-z][A-Za-z0-9_-]*)(\s+)([^\r\n]*)/gi;
+
+/**
  * Key-name-aware secret assignments in environment/command contexts (e.g. DB_PASSWORD="secret", API_KEY=abc).
  * Negative lookahead prevents false-positives on non-secret config keys
  * such as TOKEN_EXPIRY, PASSWORD_MIN_LENGTH, SECRET_FILE, etc.
@@ -75,6 +84,14 @@ export function redactSensitiveData(text: string): string {
   sanitized = sanitized.replace(HF_TOKEN_REGEX, '[REDACTED_HF_TOKEN]');
   sanitized = sanitized.replace(GOOGLE_API_KEY_REGEX, '[REDACTED_GOOGLE_KEY]');
   sanitized = sanitized.replace(BEARER_AUTH_REGEX, 'Authorization: Bearer [REDACTED_BEARER_TOKEN]');
+  sanitized = sanitized.replace(
+    AUTH_HEADER_REGEX,
+    (match: string, prefix: string, scheme: string, gap: string, rest: string) => {
+      if (rest.startsWith('[REDACTED_')) return match; // already handled above
+      const closingQuote = /["']$/.test(rest) ? rest.slice(-1) : '';
+      return `${prefix}${scheme} [REDACTED_AUTH_CREDENTIAL]${closingQuote}`;
+    },
+  );
   sanitized = sanitized.replace(ENV_SECRET_ASSIGNMENT_REGEX, '$1$2[REDACTED_ENV_SECRET]');
   sanitized = sanitized.replace(URI_CREDENTIALS_REGEX, '$1[REDACTED_CREDENTIALS]$2');
   sanitized = sanitized.replace(JWT_REGEX, '[REDACTED_JWT]');
