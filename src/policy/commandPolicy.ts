@@ -132,7 +132,13 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'pnpm':
-      if (sub === 'install' || sub === 'i' || sub === 'add') {
+      if (sub === 'dlx') {
+        risk = 'high';
+        reasons.push(
+          `'pnpm dlx' fetches and executes a package that is not installed in this project, ` +
+            `so the package author controls the code that runs. Review the package source first.`,
+        );
+      } else if (sub === 'install' || sub === 'i' || sub === 'add') {
         risk = 'medium';
         reasons.push(
           `'pnpm install/add' executes package lifecycle scripts controlled by package authors.`,
@@ -144,7 +150,13 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'yarn':
-      if (sub === 'add' || sub === 'install') {
+      if (sub === 'dlx') {
+        risk = 'high';
+        reasons.push(
+          `'yarn dlx' fetches and executes a package that is not installed in this project, ` +
+            `so the package author controls the code that runs. Review the package source first.`,
+        );
+      } else if (sub === 'add' || sub === 'install') {
         risk = 'medium';
         reasons.push(
           `'yarn add/install' executes package lifecycle scripts controlled by package authors.`,
