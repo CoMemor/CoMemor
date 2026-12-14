@@ -194,7 +194,7 @@ describe('Adversarial Secret Redaction Test Suite', () => {
       name: 'Percent-encoded token',
       input: 'https://api.example.com?token=ghp_%41%42%43%44%45%46',
       isSecret: true,
-      expectedRedacted: false, // Known evasion
+      expectedRedacted: true, // Closed by the query-string rule: the key name is redacted
     },
 
     // 7. Adversarial: Partial / Fragmented keys
