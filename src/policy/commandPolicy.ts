@@ -457,6 +457,41 @@ export function findJsInlineCodeToken(args: string[]): string | null {
   return null;
 }
 
+/**
+ * npm runs `npx` as `npm exec`, and both accept `-c` / `--call <string>` to
+ * execute a command string inside a shell. That string can name any binary,
+ * which bypasses the allowlist above, so the flag is prohibited outright.
+ * See the npm CLI help: `[-c|--call <call>]`.
+ */
+export function findNpmCallToken(args: string[]): string | null {
+  for (const token of args) {
+    if (token === '--') {
+      return null;
+    }
+
+    if (token.startsWith('--')) {
+      if (token === '--call' || token.startsWith('--call=')) {
+        return token;
+      }
+      continue;
+    }
+
+    if (!token.startsWith('-') || token.length < 2) {
+      continue;
+    }
+
+    // `-c` is npx's only short option that takes no other meaning, so a cluster
+    // containing it (e.g. `-qc`) is the same flag.
+    for (let i = 1; i < token.length; i++) {
+      if (token.charAt(i) === 'c') {
+        return token;
+      }
+    }
+  }
+
+  return null;
+}
+
 function isWindowsDrivePath(p: string): boolean {
   return /^[a-zA-Z]:(?:[\\/]|$)/.test(p);
 }
@@ -609,6 +644,22 @@ export class CommandPolicyEngine {
           risk: 'high',
           riskReasons: [
             `'${binary} ${inlineCodeToken}' executes arbitrary inline code. Strictly prohibited.`,
+          ],
+        };
+      }
+    }
+
+    // 4b. Reject npx/npm exec command-string execution (-c, --call)
+    const isNpmExec = binary === 'npm' && (args[0] === 'exec' || args[0] === 'x');
+    if (binary === 'npx' || isNpmExec) {
+      const callToken = findNpmCallToken(isNpmExec ? args.slice(1) : args);
+      if (callToken) {
+        return {
+          allowed: false,
+          reason: `Inline command execution flag (-c/--call) is prohibited for ${binary === 'npm' ? 'npm exec' : binary}`,
+          risk: 'high',
+          riskReasons: [
+            `'${binary} ${callToken}' runs an arbitrary command string, which bypasses the binary allowlist. Strictly prohibited.`,
           ],
         };
       }
