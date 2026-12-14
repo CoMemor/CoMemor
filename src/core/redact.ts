@@ -43,7 +43,7 @@ const AUTH_HEADER_REGEX =
  * such as TOKEN_EXPIRY, PASSWORD_MIN_LENGTH, SECRET_FILE, etc.
  */
 const ENV_SECRET_ASSIGNMENT_REGEX =
-  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[^\r\n])*\3|[^\s\r\n]+)/gim;
+  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[\s\S]){0,4096}?\3|[^\s\r\n]+)/gim;
 
 /**
  * JSON-shaped credentials: `{"password": "hunter2"}`, `{"api_key":"..."}`.
