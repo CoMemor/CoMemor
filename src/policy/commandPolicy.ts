@@ -398,6 +398,8 @@ export interface PythonInvocation {
   inlineCodeToken?: string;
   /** Token that puts CPython into module mode (`-m`, `-mhttp.server`). */
   moduleToken?: string;
+  /** Token that makes CPython read the program from standard input (`-`). */
+  stdinToken?: string;
 }
 
 /**
@@ -423,8 +425,11 @@ export function parsePythonInvocation(args: string[]): PythonInvocation {
     if (token.startsWith('--')) {
       continue; // CPython's long options take no separate value
     }
-    if (!token.startsWith('-') || token === '-') {
-      return {}; // a script path (or stdin) ends option parsing
+    if (token === '-') {
+      return { stdinToken: token }; // CPython reads the program from stdin
+    }
+    if (!token.startsWith('-')) {
+      return {}; // a script path ends option parsing
     }
 
     for (let i = 1; i < token.length; i++) {
@@ -664,7 +669,17 @@ export class CommandPolicyEngine {
     // 4. Reject inline code execution flags (-c, -e, --eval, --print), including
     //    attached (`-cprint(1)`) and clustered (`-Ic`) forms.
     if (PYTHON_BINARIES.has(binary)) {
-      const { inlineCodeToken } = parsePythonInvocation(args);
+      const { inlineCodeToken, stdinToken } = parsePythonInvocation(args);
+      if (stdinToken) {
+        return {
+          allowed: false,
+          reason: `Reading a program from stdin ('${binary} -') is prohibited for ${binary}`,
+          risk: 'high',
+          riskReasons: [
+            `'${binary} -' executes a program supplied on standard input, which is inline code by another route. Strictly prohibited.`,
+          ],
+        };
+      }
       if (inlineCodeToken) {
         return {
           allowed: false,
