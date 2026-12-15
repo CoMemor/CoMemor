@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 250" width="1000" height="250" role="img" aria-label="The CoMemor loop: an error happens, find_fix checks memory, the agent applies and you confirm, record_failure stores the verified fix, and next time find_fix returns it.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#59636e"/></marker></defs>
+<rect width="1000" height="250" rx="18" fill="#ffffff"/>
+<rect x="28" y="52" width="168" height="150" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<rect x="44" y="70" width="28" height="28" rx="14" fill="#ffebe9" stroke="none" stroke-width="0"/>
+<text x="58" y="89.5" fill="#cf222e" font-size="13" font-weight="800" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">1</text>
+<text x="44" y="128" fill="#1f2328" font-size="15" font-weight="800" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Error</text>
+<text x="44" y="150" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Build, test or deploy fails</text>
+<rect x="44" y="166" width="136" height="24" rx="8" fill="#ffebe9" stroke="none" stroke-width="0"/>
+<text x="112.0" y="182" fill="#cf222e" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">exit code ≠ 0</text>
+<line x1="199" y1="127" x2="221" y2="127" stroke="#59636e" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="224" y="52" width="168" height="150" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<rect x="240" y="70" width="28" height="28" rx="14" fill="#ddf4ff" stroke="none" stroke-width="0"/>
+<text x="254" y="89.5" fill="#0969da" font-size="13" font-weight="800" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">2</text>
+<text x="240" y="128" fill="#1f2328" font-size="15" font-weight="800" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">find_fix</text>
+<text x="240" y="150" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Ask memory first</text>
+<rect x="240" y="166" width="136" height="24" rx="8" fill="#ddf4ff" stroke="none" stroke-width="0"/>
+<text x="308.0" y="182" fill="#0969da" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">exact → fuzzy match</text>
+<line x1="395" y1="127" x2="417" y2="127" stroke="#59636e" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="420" y="52" width="168" height="150" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<rect x="436" y="70" width="28" height="28" rx="14" fill="#fff8c5" stroke="none" stroke-width="0"/>
+<text x="450" y="89.5" fill="#9a6700" font-size="13" font-weight="800" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">3</text>
+<text x="436" y="128" fill="#1f2328" font-size="15" font-weight="800" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Fix + confirm</text>
+<text x="436" y="150" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Agent fixes, you approve</text>
+<rect x="436" y="166" width="136" height="24" rx="8" fill="#fff8c5" stroke="none" stroke-width="0"/>
+<text x="504.0" y="182" fill="#9a6700" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">never auto-executed</text>
+<line x1="591" y1="127" x2="613" y2="127" stroke="#59636e" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="616" y="52" width="168" height="150" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<rect x="632" y="70" width="28" height="28" rx="14" fill="#dafbe1" stroke="none" stroke-width="0"/>
+<text x="646" y="89.5" fill="#1a7f37" font-size="13" font-weight="800" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">4</text>
+<text x="632" y="128" fill="#1f2328" font-size="15" font-weight="800" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">record_failure</text>
+<text x="632" y="150" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Store the verified fix</text>
+<rect x="632" y="166" width="136" height="24" rx="8" fill="#dafbe1" stroke="none" stroke-width="0"/>
+<text x="700.0" y="182" fill="#1a7f37" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">redacted · append-only</text>
+<line x1="787" y1="127" x2="809" y2="127" stroke="#59636e" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="812" y="52" width="168" height="150" rx="12" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.2"/>
+<rect x="828" y="70" width="28" height="28" rx="14" fill="#fbefff" stroke="none" stroke-width="0"/>
+<text x="842" y="89.5" fill="#8250df" font-size="13" font-weight="800" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">5</text>
+<text x="828" y="128" fill="#1f2328" font-size="15" font-weight="800" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Next time</text>
+<text x="828" y="150" fill="#59636e" font-size="12.5" font-weight="400" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Same error returns</text>
+<rect x="828" y="166" width="136" height="24" rx="8" fill="#fbefff" stroke="none" stroke-width="0"/>
+<text x="896.0" y="182" fill="#8250df" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">fix handed back</text>
+<text x="500" y="32" fill="#1f2328" font-size="16" font-weight="800" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">Fail once. Fix once. Remember forever.</text>
+<text x="500" y="238" fill="#59636e" font-size="11" font-weight="400" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"></text>
+</svg>

@@ -77,33 +77,34 @@ When running from a built local repository checkout (`npm run build:all`), point
 
 ## CLI Options & Environment Variables
 
-| Option / Variable | Default | Description |
-|---|---|---|
-| `--no-dashboard` / `COMEMOR_NO_DASHBOARD=1` | Enabled | Disable automatic dashboard bridge launch |
-| `-p, --port <port>` / `COMEMOR_DASHBOARD_PORT` | `4321` | Preferred dashboard port (falls back if occupied) |
-| `--dir <path>` / `AGENT_MEMORY_DIR` | `<cwd>/.agent-memory` | Path to the memory store directory |
-| `--repo <name>` / `AGENT_MEMORY_REPO` | Git repo / `basename(cwd)` | Repository scope identifier |
-| `-v, --verbose` / `COMEMOR_VERBOSE=1` | Off | Stream Pino JSON logs and SQLite notice to `stderr` |
-| `-V, --version` / `-h, --help` | — | Print version or CLI help to `stderr` and exit |
+| Option / Variable                              | Default                    | Description                                         |
+| ---------------------------------------------- | -------------------------- | --------------------------------------------------- |
+| `--no-dashboard` / `COMEMOR_NO_DASHBOARD=1`    | Enabled                    | Disable automatic dashboard bridge launch           |
+| `-p, --port <port>` / `COMEMOR_DASHBOARD_PORT` | `4321`                     | Preferred dashboard port (falls back if occupied)   |
+| `--dir <path>` / `AGENT_MEMORY_DIR`            | `<cwd>/.agent-memory`      | Path to the memory store directory                  |
+| `--repo <name>` / `AGENT_MEMORY_REPO`          | Git repo / `basename(cwd)` | Repository scope identifier                         |
+| `-v, --verbose` / `COMEMOR_VERBOSE=1`          | Off                        | Stream Pino JSON logs and SQLite notice to `stderr` |
+| `-V, --version` / `-h, --help`                 | —                          | Print version or CLI help to `stderr` and exit      |
 
 ---
 
 ## Exposed MCP Capabilities
 
-| Type | Name / URI | Description |
-|---|---|---|
-| Tool | `record_failure` | Store a redacted failure + fix pair in `records.jsonl` |
-| Tool | `find_fix` | Retrieve matching past fixes inside `<untrusted_historical_memory>` envelopes |
-| Tool | `verify_fix` | Validate a proposed command against static safety policy (never executes commands) |
-| Tool | `record_verification_outcome` | Record caller-asserted `passed`/`failed` outcome for Wilson confidence scoring |
-| Tool | `list_memory_stats` | Aggregate repository memory, quarantine, approval, and reconciliation metrics |
-| Prompt | `agent_memory_safe_workflow` | 8-step safe retrieval and remediation workflow |
-| Resource | `memory://records/{id}` | Read any stored record by ID as JSON |
+| Type     | Name / URI                    | Description                                                                        |
+| -------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| Tool     | `record_failure`              | Store a redacted failure + fix pair in `records.jsonl`                             |
+| Tool     | `find_fix`                    | Retrieve matching past fixes inside `<untrusted_historical_memory>` envelopes      |
+| Tool     | `verify_fix`                  | Validate a proposed command against static safety policy (never executes commands) |
+| Tool     | `record_verification_outcome` | Record caller-asserted `passed`/`failed` outcome for Wilson confidence scoring     |
+| Tool     | `list_memory_stats`           | Aggregate repository memory, quarantine, approval, and reconciliation metrics      |
+| Prompt   | `agent_memory_safe_workflow`  | 8-step safe retrieval and remediation workflow                                     |
+| Resource | `memory://records/{id}`       | Read any stored record by ID as JSON                                               |
 
 ---
 
 ## stdout / stderr Invariant
 
 The MCP server **never** writes banners, logs, or Node warnings to `stdout` — `stdout` carries JSON-RPC 2.0 framing only.
+
 - Interactive terminals (`stdin.isTTY && stderr.isTTY`) render the monochrome CoMemor banner and open the interactive `stderr`-bound slash-command REPL (`Tab` completion, `/help`, `/log`, `/stats`, `/records`, `/status`, `/dashboard`, `/clear`, `/version`, `/quit`).
 - Non-TTY MCP hosts bypass the REPL completely and receive a single concise readiness line on `stderr`, with structured Pino logs written to `.agent-memory/logs.jsonl` (and streamed to `stderr` when `--verbose` is passed).

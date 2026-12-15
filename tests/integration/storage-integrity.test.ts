@@ -298,9 +298,11 @@ describe('C-03 / X-04 — corrupt JSONL recovery: no raw content in stderr log',
     fs.writeFileSync(filePath, BAD_LINE + '\n', 'utf8');
     const storage = new JsonlStorage(filePath);
 
-    const lines = await captureStderr(async () => {
-      await storage.readAll();
-    });
+    const lines = (
+      await captureStderr(async () => {
+        await storage.readAll();
+      })
+    ).filter((l) => !l.includes('ExperimentalWarning: SQLite') && !l.includes('--trace-warnings'));
 
     expect(lines).toHaveLength(1);
     const warn = JSON.parse(lines[0]!);

@@ -10,20 +10,22 @@
   const WAITLIST_CONFIG = {
     endpoint: '/api/waitlist',
     userGroup: 'team-cloud-waitlist',
-    source: 'comemor-waitlist'
+    source: 'comemor-waitlist',
   };
 
   const HOST_SNIPPETS = {
-    'Cursor': '{\n  "mcpServers": {\n    "comemor": {\n      "command": "npx",\n      "args": ["-y", "comemor@1.1.5"],\n      "cwd": "${workspaceFolder}"\n    }\n  }\n}',
+    Cursor:
+      '{\n  "mcpServers": {\n    "comemor": {\n      "command": "npx",\n      "args": ["-y", "comemor@1.1.5"],\n      "cwd": "${workspaceFolder}"\n    }\n  }\n}',
     'Claude Code': 'claude mcp add --transport stdio comemor -- npx -y comemor@1.1.5',
-    'Claude Desktop': '{\n  "mcpServers": {\n    "comemor": {\n      "command": "npx",\n      "args": ["-y", "comemor@1.1.5"],\n      "cwd": "/absolute/path/to/your/repo"\n    }\n  }\n}',
+    'Claude Desktop':
+      '{\n  "mcpServers": {\n    "comemor": {\n      "command": "npx",\n      "args": ["-y", "comemor@1.1.5"],\n      "cwd": "/absolute/path/to/your/repo"\n    }\n  }\n}',
     'VS Code / Copilot': 'npx -y comemor@1.1.5  # Add under .vscode/mcp.json -> servers.comemor',
-    'Windsurf': 'npx -y comemor@1.1.5  # Add under ~/.codeium/windsurf/mcp_config.json',
+    Windsurf: 'npx -y comemor@1.1.5  # Add under ~/.codeium/windsurf/mcp_config.json',
     'Google Antigravity': 'npx -y comemor@1.1.5  # Add under ~/.gemini/antigravity/mcp_config.json',
-    'Other MCP Client': 'npx -y comemor@1.1.5'
+    'Other MCP Client': 'npx -y comemor@1.1.5',
   };
 
-  const $ = id => document.getElementById(id);
+  const $ = (id) => document.getElementById(id);
   const dlg = $('wlDialog');
   const form = $('wlForm');
   const card = $('wlCard');
@@ -36,7 +38,7 @@
     lastName: { el: $('wlLastName'), err: $('wlLastNameErr') },
     email: { el: $('wlEmail'), err: $('wlEmailErr') },
     teamSize: { el: $('wlTeam'), err: $('wlTeamErr') },
-    primaryHost: { el: $('wlHost'), err: $('wlHostErr') }
+    primaryHost: { el: $('wlHost'), err: $('wlHostErr') },
   };
 
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -50,11 +52,11 @@
     const ts = params.get('teamSize');
     const host = params.get('host');
     if (ts && fields.teamSize.el) {
-      const opt = Array.from(fields.teamSize.el.options).find(o => o.value === ts);
+      const opt = Array.from(fields.teamSize.el.options).find((o) => o.value === ts);
       if (opt) fields.teamSize.el.value = ts;
     }
     if (host && fields.primaryHost.el) {
-      const opt = Array.from(fields.primaryHost.el.options).find(o => o.value === host);
+      const opt = Array.from(fields.primaryHost.el.options).find((o) => o.value === host);
       if (opt) fields.primaryHost.el.value = host;
     }
   }
@@ -68,7 +70,9 @@
   function open(trigger) {
     lastTrigger = trigger || null;
     if (trigger && trigger.dataset && trigger.dataset.teamSize && fields.teamSize.el) {
-      const opt = Array.from(fields.teamSize.el.options).find(o => o.value === trigger.dataset.teamSize);
+      const opt = Array.from(fields.teamSize.el.options).find(
+        (o) => o.value === trigger.dataset.teamSize,
+      );
       if (opt) fields.teamSize.el.value = trigger.dataset.teamSize;
     }
     if (dlg) {
@@ -101,8 +105,8 @@
   }
 
   if (dlg) {
-    document.querySelectorAll('[data-wl-open]').forEach(el => {
-      el.addEventListener('click', e => {
+    document.querySelectorAll('[data-wl-open]').forEach((el) => {
+      el.addEventListener('click', (e) => {
         e.preventDefault();
         open(el);
       });
@@ -110,11 +114,11 @@
     const closeBtn = $('wlClose');
     if (closeBtn) closeBtn.addEventListener('click', close);
     dlg.addEventListener('close', () => document.body.classList.remove('wl-open'));
-    dlg.addEventListener('click', e => {
+    dlg.addEventListener('click', (e) => {
       if (e.target === dlg || e.target === $('wlShell')) close();
     });
     if (!hasNative) {
-      window.addEventListener('keydown', e => {
+      window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && dlg.hasAttribute('open')) close();
       });
     }
@@ -157,7 +161,10 @@
       if (!v) msg = 'Please enter your work email address.';
       else if (v.length > 254 || !EMAIL_RE.test(v)) msg = 'Please enter a valid email address.';
     } else if (!v) {
-      msg = name === 'teamSize' ? 'Please select your engineering team size.' : 'Please select your primary MCP client.';
+      msg =
+        name === 'teamSize'
+          ? 'Please select your engineering team size.'
+          : 'Please select your primary MCP client.';
     }
     if (f.err) f.err.textContent = msg;
     const wrap = f.el.closest('.wl-field');
@@ -168,7 +175,7 @@
     return !msg;
   }
 
-  Object.keys(fields).forEach(n => {
+  Object.keys(fields).forEach((n) => {
     const f = fields[n];
     if (!f || !f.el) return;
     f.el.addEventListener('blur', () => {
@@ -202,7 +209,9 @@
     const copySlackBtn = $('wlOkCopySlack');
 
     if (okTitle) {
-      okTitle.textContent = firstName ? 'You\u2019re on the list, ' + firstName + '.' : 'You\u2019re on the list.';
+      okTitle.textContent = firstName
+        ? 'You\u2019re on the list, ' + firstName + '.'
+        : 'You\u2019re on the list.';
     }
     if (okDesc) {
       okDesc.textContent =
@@ -218,19 +227,23 @@
 
     if (copyCmdBtn && window.CoMemorShell) {
       copyCmdBtn.onclick = () => {
-        window.CoMemorShell.copyText(snippet).then(() => window.CoMemorShell.flashButton(copyCmdBtn, 'Copied'));
+        window.CoMemorShell.copyText(snippet).then(() =>
+          window.CoMemorShell.flashButton(copyCmdBtn, 'Copied'),
+        );
       };
     }
     if (copySlackBtn && window.CoMemorShell) {
       const slackNote =
         'Quick heads-up: I enrolled our team in CoMemor Team Cloud early access for shared agent debugging memory. Meanwhile you can test the free local MCP prototype right now: npx -y comemor@1.1.5 (https://comemor.tech/guides/ide-setup.html)';
       copySlackBtn.onclick = () => {
-        window.CoMemorShell.copyText(slackNote).then(() => window.CoMemorShell.flashButton(copySlackBtn, 'Slack note copied'));
+        window.CoMemorShell.copyText(slackNote).then(() =>
+          window.CoMemorShell.flashButton(copySlackBtn, 'Slack note copied'),
+        );
       };
     }
   }
 
-  form.addEventListener('submit', async e => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
     setStatus('');
@@ -238,7 +251,7 @@
     const results = Object.keys(fields).map(check);
     if (results.includes(false)) {
       const first = Object.keys(fields).find(
-        n => fields[n].el && fields[n].el.getAttribute('aria-invalid') === 'true'
+        (n) => fields[n].el && fields[n].el.getAttribute('aria-invalid') === 'true',
       );
       if (first) fields[first].el.focus();
       return;
@@ -248,7 +261,9 @@
     const data = new FormData(form);
     const firstName = String(data.get('firstName') || '').trim();
     const lastName = String(data.get('lastName') || '').trim();
-    const email = String(data.get('email') || '').trim().toLowerCase();
+    const email = String(data.get('email') || '')
+      .trim()
+      .toLowerCase();
     const teamSize = String(data.get('teamSize') || '');
     const primaryHost = String(data.get('primaryHost') || '');
 
@@ -266,7 +281,7 @@
       primaryHost,
       website: hpVal,
       userGroup: WAITLIST_CONFIG.userGroup,
-      source: WAITLIST_CONFIG.source
+      source: WAITLIST_CONFIG.source,
     }).toString();
 
     setBusy(true);
@@ -274,7 +289,7 @@
       const res = await fetch(WAITLIST_CONFIG.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body
+        body,
       });
       let json = null;
       try {

@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-name: "License Check"
+name: 'License Check'
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   license-check:
-    name: "Production Dependency License Audit"
+    name: 'Production Dependency License Audit'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code

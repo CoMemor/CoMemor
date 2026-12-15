@@ -3,7 +3,7 @@
 **Date:** 2026-09-10  
 **Environment:** Node.js v24.11.0, Windows x64  
 **Engine:** SQLite (node:sqlite DatabaseSync) with FTS5 / BM25 index  
-**Benchmark Script:** `scripts/benchmark-retrieval.ts`  
+**Benchmark Script:** `scripts/benchmark-retrieval.ts`
 
 ---
 
@@ -13,11 +13,11 @@ Benchmarks were executed across three dataset scales: 100, 1,000, and 10,000 fai
 
 Retrieval performance remains sub-80ms even at 10,000 records, comfortably exceeding the developer interactive threshold (<200ms).
 
-| Scale (Records) | Exact Fingerprint Match Latency (ms) | Conservative Fuzzy Fallback Latency (ms) | Notes |
-| :--- | :--- | :--- | :--- |
-| **100** | **5.14 ms** | **4.63 ms** | Sub-6ms instantaneous retrieval |
-| **1,000** | **7.26 ms** | **6.86 ms** | Sub-10ms instantaneous retrieval |
-| **10,000** | **75.90 ms** | **75.42 ms** | FTS5 candidate filtering prevents O(N*L) full scan |
+| Scale (Records) | Exact Fingerprint Match Latency (ms) | Conservative Fuzzy Fallback Latency (ms) | Notes                                              |
+| :-------------- | :----------------------------------- | :--------------------------------------- | :------------------------------------------------- |
+| **100**         | **5.14 ms**                          | **4.63 ms**                              | Sub-6ms instantaneous retrieval                    |
+| **1,000**       | **7.26 ms**                          | **6.86 ms**                              | Sub-10ms instantaneous retrieval                   |
+| **10,000**      | **75.90 ms**                         | **75.42 ms**                             | FTS5 candidate filtering prevents O(N*L) full scan |
 
 ---
 

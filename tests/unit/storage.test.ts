@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { JsonlStorage } from '../../src/storage/jsonl.js';
+import { JsonlStorage, appendLockedJsonl } from '../../src/storage/jsonl.js';
 import { SqliteIndex } from '../../src/storage/index.js';
 import type { MemoryRecord } from '../../src/types.js';
 
@@ -127,6 +127,36 @@ describe('Storage and Indexing', () => {
     } finally {
       process.stderr.write = origStderrWrite;
     }
+  });
+
+  it('does not truncate an existing JSONL file when the pre-creation check races another writer', async () => {
+    const first: MemoryRecord = { ...mockRecord, id: 'rec_first' };
+    fs.writeFileSync(jsonlPath, JSON.stringify(first) + '\n', 'utf8');
+
+    // Exact interleaving: another process created and appended to the file
+    // after this caller's existence check had already observed it as absent.
+    const originalExistsSync = fs.existsSync;
+    let firstFileCheck = true;
+    const spy = vi.spyOn(fs, 'existsSync').mockImplementation((target) => {
+      if (String(target) === jsonlPath && firstFileCheck) {
+        firstFileCheck = false;
+        return false;
+      }
+      return originalExistsSync(target);
+    });
+
+    try {
+      const second: MemoryRecord = { ...mockRecord, id: 'rec_second' };
+      await appendLockedJsonl(jsonlPath, second);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const lines = fs.readFileSync(jsonlPath, 'utf8').trim().split('\n');
+    expect(lines.map((line) => (JSON.parse(line) as { id: string }).id)).toEqual([
+      'rec_first',
+      'rec_second',
+    ]);
   });
 
   it('handles concurrent writers without data loss or corruption (Windows/POSIX)', async () => {

@@ -12,18 +12,19 @@ We need fast random-access lookup on fingerprint (exact) and text similarity (fu
 
 ### Options evaluated
 
-| Option | Build complexity | Speed | Portability | Decision |
-|---|---|---|---|---|
-| `better-sqlite3` | Requires native build (C++ toolchain, Windows SDK) | Fast | Low — failed on Node 24 + VS BuildTools without Windows SDK | **Rejected** |
-| `node:sqlite` (built-in, Node ≥22.5) | Zero — built into Node.js runtime | Same synchronous API as better-sqlite3 | High — no native build | **Chosen** |
-| SQLite WASM | Non-trivial bundling | Slower (WASM overhead) | High | Fallback option if node:sqlite proves insufficient |
-| Pure file index (JSON) | Zero | Slow at scale | High | Acceptable only for < 1k records |
+| Option                               | Build complexity                                   | Speed                                  | Portability                                                 | Decision                                           |
+| ------------------------------------ | -------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
+| `better-sqlite3`                     | Requires native build (C++ toolchain, Windows SDK) | Fast                                   | Low — failed on Node 24 + VS BuildTools without Windows SDK | **Rejected**                                       |
+| `node:sqlite` (built-in, Node ≥22.5) | Zero — built into Node.js runtime                  | Same synchronous API as better-sqlite3 | High — no native build                                      | **Chosen**                                         |
+| SQLite WASM                          | Non-trivial bundling                               | Slower (WASM overhead)                 | High                                                        | Fallback option if node:sqlite proves insufficient |
+| Pure file index (JSON)               | Zero                                               | Slow at scale                          | High                                                        | Acceptable only for < 1k records                   |
 
 ### Why `node:sqlite` was chosen over `better-sqlite3`
 
 During the Phase 1 scaffold, `better-sqlite3` failed to install on the development machine (Node 24.11.0, Windows 11, VS BuildTools 2022 without Windows SDK). This is exactly the portability risk the implementation kit flagged. The project is running Node 24.11.0 which ships `node:sqlite` as a stable built-in. Switching eliminates the native-build dependency entirely with no API surface regression — the `node:sqlite` API is modelled on the same synchronous interface.
 
 **This decision is recorded as a binding ADR** rather than an incidental fix, because it affects:
+
 - The storage interface in `src/storage/index.ts`
 - The dashboard bridge (which also reads the SQLite index)
 - CI setup (no `node-gyp` required)
@@ -34,6 +35,7 @@ During the Phase 1 scaffold, `better-sqlite3` failed to install on the developme
 **Use `node:sqlite` (Node.js built-in module, requires Node ≥ 22.5.0) for the SQLite index.**
 
 The index is:
+
 - **Gitignored** — disposable, not the source of truth.
 - **Rebuilt on startup** if missing, schema-mismatched, or flagged corrupt.
 - **Accessed synchronously** — `node:sqlite` provides a synchronous API consistent with the MCP server's event-loop model.

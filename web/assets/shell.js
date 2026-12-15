@@ -48,7 +48,7 @@
 
   window.CoMemorShell = {
     copyText,
-    flashButton
+    flashButton,
   };
 
   /* ---------- Sticky Nav + Scroll Progress ---------- */
@@ -70,12 +70,15 @@
   function scrollToTarget(target, instant) {
     if (!target) return;
     const navH = nav ? nav.getBoundingClientRect().height : 66;
-    const y = Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - navH - 22));
+    const y = Math.max(
+      0,
+      Math.round(target.getBoundingClientRect().top + window.scrollY - navH - 22),
+    );
     window.scrollTo({ top: y, behavior: instant || RM ? 'auto' : 'smooth' });
   }
 
-  $$('a[href^="#"]').forEach(a => {
-    a.addEventListener('click', e => {
+  $$('a[href^="#"]').forEach((a) => {
+    a.addEventListener('click', (e) => {
       const href = a.getAttribute('href');
       if (!href || href === '#') return;
       const target = document.getElementById(href.slice(1));
@@ -108,12 +111,14 @@
   }
 
   if (burger) {
-    burger.addEventListener('click', () => setMenu(burger.getAttribute('aria-expanded') !== 'true'));
+    burger.addEventListener('click', () =>
+      setMenu(burger.getAttribute('aria-expanded') !== 'true'),
+    );
   }
   if (mmenu) {
-    $$('a', mmenu).forEach(a => a.addEventListener('click', () => setMenu(false)));
+    $$('a', mmenu).forEach((a) => a.addEventListener('click', () => setMenu(false)));
   }
-  window.addEventListener('keydown', e => {
+  window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') setMenu(false);
   });
   window.addEventListener('resize', () => {
@@ -128,18 +133,19 @@
   const starEl = $('#gh-stars');
   if (starEl) {
     fetch('https://api.github.com/repos/CoMemor/CoMemor')
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
         if (d && typeof d.stargazers_count === 'number') {
           const n = d.stargazers_count;
-          starEl.textContent = 'Star \u00b7 ' + (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
+          starEl.textContent =
+            'Star \u00b7 ' + (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
         }
       })
       .catch(() => {});
   }
 
   /* ---------- Universal Copy Triggers ---------- */
-  $$('[data-copy]').forEach(el => {
+  $$('[data-copy]').forEach((el) => {
     el.addEventListener('click', () => {
       const text = el.dataset.copy;
       if (!text) return;
@@ -149,7 +155,7 @@
     });
   });
 
-  $$('.code-copy-btn').forEach(btn => {
+  $$('.code-copy-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const block = btn.closest('.code-block');
       const code = block ? $('pre code', block) : null;
@@ -164,20 +170,20 @@
   const rvs = $$('.rv');
   if (rvs.length) {
     if (RM || !('IntersectionObserver' in window)) {
-      rvs.forEach(el => el.classList.add('in'));
+      rvs.forEach((el) => el.classList.add('in'));
     } else {
       const io = new IntersectionObserver(
-        entries => {
-          entries.forEach(e => {
+        (entries) => {
+          entries.forEach((e) => {
             if (e.isIntersecting) {
               e.target.classList.add('in');
               io.unobserve(e.target);
             }
           });
         },
-        { threshold: 0.08, rootMargin: '0px 0px -32px 0px' }
+        { threshold: 0.08, rootMargin: '0px 0px -32px 0px' },
       );
-      rvs.forEach(el => io.observe(el));
+      rvs.forEach((el) => io.observe(el));
     }
   }
 
@@ -185,25 +191,25 @@
   const tocLinks = $$('.doc-toc a[href^="#"]');
   if (tocLinks.length && 'IntersectionObserver' in window) {
     const sections = tocLinks
-      .map(a => {
+      .map((a) => {
         const target = $(a.getAttribute('href'));
         return target ? { a, target } : null;
       })
       .filter(Boolean);
     if (sections.length) {
       const spy = new IntersectionObserver(
-        entries => {
-          entries.forEach(entry => {
+        (entries) => {
+          entries.forEach((entry) => {
             if (entry.isIntersecting) {
-              tocLinks.forEach(l => l.classList.remove('active'));
-              const match = sections.find(s => s.target === entry.target);
+              tocLinks.forEach((l) => l.classList.remove('active'));
+              const match = sections.find((s) => s.target === entry.target);
               if (match) match.a.classList.add('active');
             }
           });
         },
-        { rootMargin: '-20% 0px -65% 0px' }
+        { rootMargin: '-20% 0px -65% 0px' },
       );
-      sections.forEach(s => spy.observe(s.target));
+      sections.forEach((s) => spy.observe(s.target));
     }
   }
 })();

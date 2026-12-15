@@ -6,6 +6,6 @@
   "assets": {
     "directory": "./web",
     "binding": "ASSETS",
-    "run_worker_first": ["/*", "!/assets/*"]
-  }
+    "run_worker_first": ["/*", "!/assets/*"],
+  },
 }

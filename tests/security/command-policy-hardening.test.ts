@@ -69,6 +69,54 @@ describe('Command Policy Hardening: Approvals & Workspace Containment', () => {
     expect(engine.hasResolvedApproval('npm test')).toBe(false);
   });
 
+  describe('latest decision wins in approvals-resolved.jsonl', () => {
+    const resolvedFile = (): string => path.join(memoryDir, 'approvals-resolved.jsonl');
+    const entry = (decision: string, approvalId = 'app-1', command = 'npm test'): string =>
+      JSON.stringify({ approvalId, createdAt: new Date().toISOString(), command, decision });
+
+    it('returns false when a later reject follows an approve for the same approval ID', () => {
+      fs.writeFileSync(resolvedFile(), [entry('approve'), entry('reject')].join('\n') + '\n');
+      expect(engine.hasResolvedApproval('npm test', 'app-1')).toBe(false);
+    });
+
+    it('returns false when a later deny follows an approve for the same approval ID', () => {
+      fs.writeFileSync(resolvedFile(), [entry('approve'), entry('deny')].join('\n') + '\n');
+      expect(engine.hasResolvedApproval('npm test', 'app-1')).toBe(false);
+    });
+
+    it('returns true when a later approve follows a reject for the same approval ID', () => {
+      fs.writeFileSync(resolvedFile(), [entry('reject'), entry('approve')].join('\n') + '\n');
+      expect(engine.hasResolvedApproval('npm test', 'app-1')).toBe(true);
+    });
+
+    it('applies latest-decision-wins when no approval ID is supplied', () => {
+      fs.writeFileSync(resolvedFile(), [entry('approve'), entry('reject')].join('\n') + '\n');
+      expect(engine.hasResolvedApproval('npm test')).toBe(false);
+      fs.writeFileSync(resolvedFile(), [entry('deny'), entry('approve')].join('\n') + '\n');
+      expect(engine.hasResolvedApproval('npm test')).toBe(true);
+    });
+
+    it('ignores decisions for other approval IDs and other commands', () => {
+      fs.writeFileSync(
+        resolvedFile(),
+        [
+          entry('approve', 'app-1'),
+          entry('reject', 'app-2'),
+          entry('reject', 'app-1', 'npm install evil'),
+        ].join('\n') + '\n',
+      );
+      expect(engine.hasResolvedApproval('npm test', 'app-1')).toBe(true);
+    });
+
+    it('ignores malformed lines when determining the latest decision', () => {
+      fs.writeFileSync(
+        resolvedFile(),
+        [entry('approve'), 'NOT JSON', '{"truncated":'].join('\n') + '\n',
+      );
+      expect(engine.hasResolvedApproval('npm test', 'app-1')).toBe(true);
+    });
+  });
+
   // ─── 2. Workspace Containment & Path Traversal ───────────────────────────────
 
   it('blocks absolute path traversal outside workspace root', () => {

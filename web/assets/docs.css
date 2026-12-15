@@ -10,7 +10,8 @@
 /* ---------- Doc Hero Band ---------- */
 .doc-hero {
   padding: 56px 0 42px;
-  background: radial-gradient(720px 280px at 85% 0%, rgba(11, 87, 208, 0.06), transparent 70%),
+  background:
+    radial-gradient(720px 280px at 85% 0%, rgba(11, 87, 208, 0.06), transparent 70%),
     linear-gradient(180deg, var(--surface) 0%, #ffffff 100%);
   border-bottom: 1px solid var(--line);
 }
@@ -99,7 +100,9 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--ink-2);
-  transition: background 0.18s var(--ease), color 0.18s var(--ease);
+  transition:
+    background 0.18s var(--ease),
+    color 0.18s var(--ease);
 }
 
 .doc-toc a:hover,
@@ -331,7 +334,8 @@
 /* ---------- Direct Waitlist Page Layout (/waitlist) ---------- */
 .wl-page {
   padding: 62px 0 88px;
-  background: radial-gradient(760px 320px at 85% 0%, rgba(11, 87, 208, 0.06), transparent 72%),
+  background:
+    radial-gradient(760px 320px at 85% 0%, rgba(11, 87, 208, 0.06), transparent 72%),
     linear-gradient(180deg, var(--surface) 0%, #ffffff 55%);
 }
 

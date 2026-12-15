@@ -9,6 +9,7 @@
 ## Context
 
 We need a persistent store for failure-fix records that:
+
 - Is human-readable and auditable (reviewable before committing team knowledge)
 - Supports git-based team synchronization
 - Survives crash without corruption
@@ -21,15 +22,15 @@ We need a persistent store for failure-fix records that:
 
 ### Rationale
 
-| Property | JSONL | Alternatives |
-|---|---|---|
-| Human-readable diffs | ✅ One record per line = one git diff chunk | SQLite: binary, not diffable |
-| Git-friendly merge | ✅ Append-only = no conflicts on add; conflicts only if records edited | SQLite: binary merge conflicts |
-| Crash safety | ✅ Atomic write (temp→rename); partial writes detectable | SQLite WAL mode needed; more complex |
-| Offline / zero-dep | ✅ Plain file | SQLite WASM adds bundle complexity; remote DB adds hosting |
-| Sequential scan | ✅ Fast enough for rebuild; index handles hot-path queries | — |
-| Random access | ❌ Requires index rebuild for lookup | Mitigated by SQLite index |
-| Concurrent writes | ⚠️ POSIX: advisory flock; Windows: see caveat below | SQLite handles concurrency natively |
+| Property             | JSONL                                                                  | Alternatives                                               |
+| -------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Human-readable diffs | ✅ One record per line = one git diff chunk                            | SQLite: binary, not diffable                               |
+| Git-friendly merge   | ✅ Append-only = no conflicts on add; conflicts only if records edited | SQLite: binary merge conflicts                             |
+| Crash safety         | ✅ Atomic write (temp→rename); partial writes detectable               | SQLite WAL mode needed; more complex                       |
+| Offline / zero-dep   | ✅ Plain file                                                          | SQLite WASM adds bundle complexity; remote DB adds hosting |
+| Sequential scan      | ✅ Fast enough for rebuild; index handles hot-path queries             | —                                                          |
+| Random access        | ❌ Requires index rebuild for lookup                                   | Mitigated by SQLite index                                  |
+| Concurrent writes    | ⚠️ POSIX: advisory flock; Windows: see caveat below                    | SQLite handles concurrency natively                        |
 
 ### Atomic write protocol
 
@@ -47,6 +48,7 @@ For O_APPEND single-line writes, POSIX guarantees atomicity for writes up to PIP
 ### Windows concurrent-writer caveat
 
 Windows does not support POSIX `flock`. For the MVP:
+
 - Concurrent writers on Windows are **not safe** without an additional mutex.
 - **Scope claim:** concurrent-writer correctness is guaranteed on POSIX only in v1.
 - The README and this ADR state this explicitly.

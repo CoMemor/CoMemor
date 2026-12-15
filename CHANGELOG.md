@@ -11,12 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`find_fix` per-candidate I/O amplification (`src/core/memoryService.ts`, `src/core/staleness.ts`):** Every exact and fuzzy candidate previously triggered a full `verification-events.jsonl` read/parse (`VerificationEventStore.getSummary` → `readAllSync`) and a complete workspace lockfile re-hash (`checkRecordStaleness` → `getLockfileHashes`, up to a dozen files including multi-MB lockfiles). A single `find_fix` call could therefore perform dozens of redundant file reads and hashing passes. The verification event log is now read once per query and summaries are computed in memory via `computeSummary`, and `checkRecordStaleness` accepts an optional precomputed lockfile-hash snapshot so lockfiles are hashed at most once per query.
+- **JSONL append data loss during file creation (`src/storage/jsonl.ts`, `src/storage/verificationEvents.ts`):** the record and verification-event logs were pre-created with `fs.writeFileSync(path, '')`, whose default `w` flag truncates. When another process created and appended to the file between the existence check and that write, its record was silently lost. File creation now uses append mode (`flag: 'a'`), which creates the file when absent and never truncates one written concurrently; regression tests cover both logs.
+- **Drive-relative Windows paths bypassed containment (`src/policy/commandPolicy.ts`):** arguments like `D:secret.txt` (drive letter and colon, no separator) were not classified as path-like, so `isOutsideWorkspace()` was never consulted and a command such as `python D:secret.txt` was allowed on a Windows workspace. A new exported `isPathLikeArgument()` classifies them as path-like when the workspace root is a Windows path; on POSIX workspaces such names remain ordinary filenames and are not falsely rejected.
+- **Approval revocation ignored (`src/policy/commandPolicy.ts`):** `hasResolvedApproval()` returned `true` on the first matching `approve` entry in `approvals-resolved.jsonl`, even if a later `reject`/`deny` for the same command/approval ID had been appended. It now evaluates the append-only log in order and returns `true` only if the latest matching decision is `approve`.
+- **Lockfile staleness false positives (`src/core/staleness.ts`):** `checkRecordStaleness` previously compared `sha256:`-prefixed hashes from its own `getLockfileHashes` against the raw SHA-256 hex digests persisted by `record_failure` via `buildEnvironmentSnapshot`, and covered a smaller lockfile set (`npm-shrinkwrap.json` and `Pipfile.lock` were omitted). Every record created in a workspace containing a lockfile was therefore permanently flagged stale with a false "lockfile changed" reason. Staleness evaluation now reuses the single canonical `getLockfileHashes` implementation from `src/core/environment.ts` (raw hex, full lockfile set) and compares digests tolerantly so legacy prefixed values still match.
 
 ---
 
 ## [1.1.5] - 2026-12-07
 
 ### Added & Fixed
+
 - **Unified Website Navigation Across All Endpoints (`web/`):** Standardized top announcement bar, sticky header geometry, `CoMemor v1.1.5` pill, GitHub star badge, CTA button, and consistent `Home` / `IDE Setup` / `Architecture` / `Team Cloud` links across `architecture.html`, `guides/ide-setup.html`, `waitlist.html`, `docs/*`, and `privacy-policy*`, removing retired `site.css`, `docs.js`, and duplicate `comemor-landing.html`.
 - **Precision Anchor Scrolling & Smooth Scroll Choreography (`web/assets/home.js`, `web/assets/home.css`, `web/assets/shell.js`):** Fixed root overflow clipping conflicts so direct fragment navigation (such as `/#cost`) and nav jumps align cleanly below the sticky header, added damped wheel inertia with gentle edge magnetic settling, continuous liquid `#scrub` progress fills, and GPU-composited viewport depth parallax.
 - **Release Readiness & Repository Hygiene (`v1.1.5`):** Synchronized `package.json` versions, runtime fallbacks (`src/cli/args.ts`, `dashboard/bridge`, `dashboard/frontend`), `web/index.html` JSON-LD `softwareVersion`, and release documentation across the workspace.
@@ -26,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.4] - 2026-12-07
 
 ### Added & Fixed
+
 - **Memory Console UI/UX Redesign (`#17`):** Redesigned all 7 dashboard screens (`OverviewScreen`, `LiveFeedScreen`, `RecordBrowserScreen`, `RecordDetailDrawer`, `ExplainabilityScreen`, `ApprovalQueueScreen`, `SecurityAuditScreen`, `BenchmarkScreen`), shared UI primitives (`CopyButton`, `ErrorState`, `Metric`, `PageHeader`, `Section`), and formatting/event helpers in `dashboard/frontend`.
 - **Policy & Approval Queue Risk Alignment (`#16`):** Aligned `dashboard/bridge/src/db.ts`, `ApprovalQueueScreen.tsx`, and `src/policy/commandPolicy.ts` on `riskLevel` / `riskReasons`, added `deny` decision support and safe handling of unknown risk levels, and expanded `tests/security/command-policy.test.ts` and `tests/security/dashboard-isolation.test.ts`.
 - **Documentation & Release Hygiene:** Added CLI and Console screenshots (`docs/images/`), synced `README.md` and `docs/` with current bridge APIs and monochrome palette tokens, stabilized `tests/integration/dashboard-static-serving.test.ts` timeout under parallel CI load, and bumped all workspace packages to `v1.1.4`.
@@ -35,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.3] - 2026-12-06
 
 ### Added & Fixed
+
 - **Interactive CLI Application & REPL (`src/cli/commands.ts`):** Added an interactive `stderr`-bound slash-command REPL for TTY sessions (`/help`, `/log [n]`, `/stats`, `/records [n]`, `/status`, `/dashboard`, `/clear`, `/version`, `/quit`, tab completion, Ctrl+C shutdown) using `PassThrough` transport separation only in TTY mode so non-TTY MCP hosts preserve raw `StdioServerTransport` untouched.
 - **Monochrome Logo & Aligned Terminal UI (`src/cli/ui.ts`):** Synced the 19×59 `LOGO_ART` block emblem directly from `src/cli/ascii-art.txt` with a pure white-to-silver monochrome gradient (truecolor and 16-color fallbacks) and `59`-column aligned status frame.
 - **`/log` & `/records` Fixes:** Fixed `parsePositiveLimit` and compact/spaced bracket handling so `/log [2]`, `/log[2]`, `/records [5]`, and plain numeric arguments all work seamlessly; wired `MemoryService.getVerificationSummaries()` into `/records` so verification statuses match `/stats` and event-store data; fixed `poisoningFlag` legacy `undefined` checks; and added control-character stripping before terminal output.
@@ -46,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.2] - 2026-12-06
 
 ### Added & Changed
+
 - **Unified `npx comemor` CLI & Auto-Launched Dashboard:** Running `npx comemor` starts both the MCP stdio server and the bundled Memory Console (`dashboard/bridge/dist/bundle.cjs`) strictly on `127.0.0.1` (`4321` default with automatic port-conflict fallback and same-workspace reuse via `.agent-memory/dashboard.json`).
 - **Terminal Identity & CLI Options:** Added custom block-art startup banner (`src/cli/ui.ts`, sourced from `src/cli/ascii-art.txt`) on TTY terminals, concise single-line `stderr` status for non-TTY MCP hosts, and flags `--no-dashboard`, `-p/--port`, `--dir`, `--repo`, `-v/--verbose`, `-V/--version`, and `-h/--help`.
 - **Clean Stderr Startup:** Suppressed redundant `ExperimentalWarning: SQLite` and raw JSON debug spam during default runs while preserving `--verbose` diagnostics and `.agent-memory/logs.jsonl`.
@@ -57,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.1] - 2026-11-26
 
 ### Fixed
+
 - **Verification Confidence & Dashboard Provenance:** Connected `find_fix` trust scoring and metadata to event-store verification summaries, aligned provenance fields in the Memory Console, and added `tests/integration/waitlist.test.ts`.
 - **Website & Waitlist Routes:** Added Cloudflare Worker asset/waitlist route handling (`firstName`, `lastName`, `/waitlist`, `/team-cloud`), security headers, SEO pages, and `llms.txt`.
 
@@ -67,18 +76,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > Historical note preserving the v1.1 Phases 1–4 implementation summary (subsequently shipped in the `1.1.x` release line).
 
 ### Phase 4 — Context-Aware Risk Semantics & Environment Snapshots (F-04, F-05, X-02)
+
 - **Context-Aware Command Risk Assessment:** `CommandPolicyEngine.assessRisk()` now returns concrete `riskReasons` for each command. `npx`/`bunx` → `high` (remote package download); `npm install`/`pnpm add`/`yarn add` → `medium` (lifecycle scripts); `npm run`/`pnpm run`/`yarn run` → `medium` (project scripts); `python <script.py>` → `medium` (arbitrary script); `go run` → `medium` (compiles and executes); `cargo build/check/run/test` → `medium` (build scripts + proc macros). All other allowlisted commands default to `low` with an explicit review note.
 - **No "Sandboxed" / "Safe to Execute" Language:** These phrases are permanently removed from all `verifyFix` and `validateCommand` responses. Policy assessment is a proposal for review, not an execution authorization.
 - **Environment Snapshot:** New `src/core/environment.ts` captures `EnvironmentSnapshot` at record time. Package manager is inferred in priority order: command binary > `package.json` `packageManager` field > lockfile presence > `'unknown'`. Never silently defaults to `'npm'`. All known lockfiles are SHA-256 hashed.
 - **Tests:** 44 new unit tests (`environment.test.ts`); 20 new security tests (`phase4-risk-semantics.test.ts`).
 
 ### Phase 3 — High-Signal Retrieval, Explainability & Quality Benchmarks (F-02)
+
 - **Diagnostic Signal Extraction:** `extractDiagnosticSignals()` in `src/core/diagnostics.ts` extracts error codes, file paths, stack frames, and relevant tokens from long logs before FTS5 query construction. Prevents irrelevant boilerplate from dominating retrieval.
 - **Retrieval Explanation:** All `find_fix` matches now include a `RetrievalExplanation` field with `candidateSource` (`fts5_bm25` or `relational_scan`), `matchTokens`, `diagnosticSignals`, and `scoringFactors`.
 - **Quality Benchmarks:** 7 integration tests in `retrieval-quality.test.ts` measure Recall@K, Precision@K, and MRR against labelled fixture corpus. Hard negatives (generic boilerplate) verified to produce no high-confidence matches.
 - **Tests:** 11 new unit tests (`diagnostics.test.ts`); 7 new integration tests.
 
 ### Phase 2 — Canonical Storage Integrity, SQLite/FTS5 Transactions & Recovery (F-03, C-02, C-03, X-01, X-04)
+
 - **Atomic FTS5 Transactions:** All JSONL appends and SQLite FTS5 index writes are executed in a single atomic transaction. Partial writes now roll back cleanly.
 - **Corrupt-Line Recovery:** `records.jsonl` lines that fail JSON parsing are preserved as `{corruptedLineHash, raw}` entries rather than silently dropped. Recovery is logged and observable.
 - **Reconciliation Metadata:** Index rebuild now records `{rebuiltAt, recordCount, corruptedLines}` in `.agent-memory/reconciliation.json`. Dashboard can read real state rather than assuming healthy when SQLite opens.
@@ -86,6 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tests:** 10 new tests across storage-integrity and reliability-recovery suites.
 
 ### Phase 1 — Verification Event Model & Honest Wilson Confidence (F-01, C-01)
+
 - **Verification Event Store:** New `verification-events.jsonl` append-only event log. Each `record_verification_outcome` call appends a `{recordId, outcome, source, method, timestamp}` event. Duplicate attempts within a 5-minute window on the same record are rejected with an idempotency key.
 - **Honest Wilson Score:** `calculateWilsonLowerBound()` now reads deduplicated events from `verification-events.jsonl` rather than the deprecated `verificationCount`/`successCount` fields in `records.jsonl`. Wilson scores are only populated when actual outcome events exist.
 - **Source Labelling:** Outcomes are labelled `host_reported` or `human_reported`; never claimed as independently authenticated.
@@ -96,6 +109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.5] - 2026-11-08
 
 ### Security & Hardening (Phase 1 Audit Implementation)
+
 - **Dependency Upgrades:**
   - Upgraded `@modelcontextprotocol/sdk` to pinned `1.32.2` (resolves 8 CVEs/GHSA advisories including ReDoS, memory exhaustion, unbounded batch lengths).
   - Upgraded `zod` to `4.6.7` (resolves GHSA-mrhx-c7xc-m3w5 constrained collection memory exhaustion).
@@ -126,6 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - 2026-09-20
 
 ### Added
+
 - **Production Readiness Audit:** Complete v1.0.0 production verification suite across documentation truth, security, reliability, scale, and cross-platform consistency (`docs/production-readiness-audit.md`).
 - **Startup Environment Validation:** Added `validateStartupEnvironment` checking `AGENT_MEMORY_DIR` directory validity and `AGENT_MEMORY_REPO` non-empty constraint. Emits machine-readable JSON on `stderr` and exits code 1 on failure while preserving clean `stdout`.
 - **Node.js Version Enforcement:** Added runtime check enforcing Node.js `>= 22.5.0` (required for native `node:sqlite DatabaseSync`). Emits structured error on `stderr` when executed on unsupported engines.
@@ -139,6 +154,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.8.0] - Phase 8: Benchmark & Evaluation
+
 - Built deterministic evaluation harness with 6 real-world fault scenarios (dependency mismatch, TypeScript compilation error, missing env var, port collision, test assertion failure, platform path separator).
 - Implemented automated comparative baselines B0 (no memory), B1 (exact only), B2 (exact + fuzzy), and B3 (full system with staleness).
 - Applied non-parametric Wilcoxon signed-rank paired hypothesis testing ($W^+$, two-tailed $p$-values) and rank-biserial effect sizes ($r$).
@@ -146,6 +162,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.7.0] - Phase 7: Integration and UX
+
 - Added MCP prompt `agent_memory_safe_workflow` outlining the safe 8-step repair workflow.
 - Added `memory://records/{id}` MCP resource template and recent resource enumeration.
 - Aligned `list_memory_stats` tool output with the Memory Console overview contract.
@@ -154,6 +171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.6.0] - Phase 6: Memory Console Dashboard
+
 - Built `dashboard-bridge` Node service using Fastify, strictly isolated and bound to `127.0.0.1`. Enforces read-only SQLite queries and append-only operator decision logging.
 - Built `dashboard-frontend` React + Vite console featuring seven views: Overview, Live Activity Feed, Record Browser & Detail, Retrieval Explainability, Approval Queue, Security Audit, and Benchmark Results.
 - Added static AST isolation tests proving bridge cannot import or execute shell processes.
@@ -161,6 +179,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.5.0] - Phase 5: Retrieval Poisoning Defenses
+
 - Designed and verified 7 heuristic prompt injection detectors (imperative injection, authority override, system prompt delimiters, exfiltration URLs, code fence smuggling, zero-width characters, homoglyphs).
 - Implemented untrusted data wrapping via `<untrusted_historical_memory>` envelopes with explicit `<warning>` delimiters.
 - Added quarantine flagging (`is_quarantined = true`), quarantine audit reasons, and provenance-weighted trust decay.
@@ -168,6 +187,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.4.0] - Phase 4: Policy Validation & Approval Queue
+
 - Implemented `verify_fix` tool for safe repair validation.
 - Built `CommandPolicyEngine` enforcing strict binary allowlist (`npm`, `cargo`, `vitest`, etc.) and permanently disallowing destructive commands (`rm`, `sudo`, `git reset --hard`).
 - Implemented two-tier human operator approval queue via `.agent-memory/approvals-pending.jsonl` and `.agent-memory/approvals-resolved.jsonl`.
@@ -175,6 +195,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.3.0] - Phase 3: Fuzzy Matching & Output Normalization
+
 - Implemented versioned output normalizer v1 stripping volatile runtime noise (ISO timestamps, UUIDs, memory addresses, durations, temp paths).
 - Built token-overlap and Levenshtein similarity ranking with configurable confidence thresholds.
 - Dynamic Wilson score interval confidence calculation for historical records.
@@ -182,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.2.0] - Phase 2: Core Vertical Slice
+
 - Implemented `record_failure` and `find_fix` MCP tools.
 - Deterministic SHA-256 fingerprinting of normalized errors.
 - Two-layer credential redaction engine: deterministic regex for known API keys plus Shannon entropy gating ($H(X) \ge 4.5\text{ bits/char}$).
@@ -190,6 +212,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [0.1.0] - Phase 1: Architecture & Foundations
+
 - Initial architecture specifications, ADR-001 through ADR-007.
 - Zod schema validation contracts for MCP tools and data types.
 - Stdio channel invariant enforcement (zero `stdout` pollution, JSON-RPC framing strictly preserved).

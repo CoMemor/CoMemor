@@ -1,7 +1,7 @@
 # System Limitations & Threat Boundaries
 
 > **Document Status:** Current — v1.1.5  
-> **Audience:** Operators, Security Reviewers, Evaluators  
+> **Audience:** Operators, Security Reviewers, Evaluators
 
 > [!NOTE]
 > This document reflects the current state of the codebase including all v1.1 remediation phases.
@@ -13,23 +13,24 @@
 
 The following limitations identified during the Phase 0 audit have been remediated:
 
-| Finding | Remediation |
-|---------|------------|
-| **F-01** Wilson scores populated without real outcome events | Verification events now stored in `verification-events.jsonl`; Wilson scores require actual `record_verification_outcome` calls |
-| **F-02** Long logs swamp retrieval signal | `extractDiagnosticSignals()` extracts error codes, stack frames, and tokens before FTS5 query construction |
-| **F-03** JSONL corruption undetected | Corrupt lines preserved as `{corruptedLineHash, raw}`; recovery is logged and observable |
-| **F-04** Risk level labels without explanation | `assessRisk()` returns concrete `riskReasons` per command; generic labels removed |
-| **F-05** Package manager always hardcoded as `npm` | `buildEnvironmentSnapshot()` infers package manager from command, `packageManager` field, or lockfile; falls back to `'unknown'` |
-| **C-01** Duplicate verification attempts | 5-minute idempotency window per record; duplicate attempts rejected with structured error |
-| **C-02** FTS5 not in transaction | JSONL + FTS5 writes now atomic; partial writes roll back |
-| **C-03** Corrupt recovery unobservable | `reconciliation.json` records `{rebuiltAt, recordCount, corruptedLines}` |
-| **X-02** "Sandboxed"/"safe to execute" in responses | These phrases permanently removed from all `verifyFix` and `validateCommand` responses |
+| Finding                                                      | Remediation                                                                                                                      |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| **F-01** Wilson scores populated without real outcome events | Verification events now stored in `verification-events.jsonl`; Wilson scores require actual `record_verification_outcome` calls  |
+| **F-02** Long logs swamp retrieval signal                    | `extractDiagnosticSignals()` extracts error codes, stack frames, and tokens before FTS5 query construction                       |
+| **F-03** JSONL corruption undetected                         | Corrupt lines preserved as `{corruptedLineHash, raw}`; recovery is logged and observable                                         |
+| **F-04** Risk level labels without explanation               | `assessRisk()` returns concrete `riskReasons` per command; generic labels removed                                                |
+| **F-05** Package manager always hardcoded as `npm`           | `buildEnvironmentSnapshot()` infers package manager from command, `packageManager` field, or lockfile; falls back to `'unknown'` |
+| **C-01** Duplicate verification attempts                     | 5-minute idempotency window per record; duplicate attempts rejected with structured error                                        |
+| **C-02** FTS5 not in transaction                             | JSONL + FTS5 writes now atomic; partial writes roll back                                                                         |
+| **C-03** Corrupt recovery unobservable                       | `reconciliation.json` records `{rebuiltAt, recordCount, corruptedLines}`                                                         |
+| **X-02** "Sandboxed"/"safe to execute" in responses          | These phrases permanently removed from all `verifyFix` and `validateCommand` responses                                           |
 
 ---
 
 ## 1. Statistical Limitations (Small-N Caveat)
 
 The evaluation harness introduced in Phase 8 executes a deterministic benchmark corpus of representative failure scenarios:
+
 1. `npm_typescript_missing_typedef` (Dependency mismatch)
 2. `tsc_compilation_strict_null` (TypeScript compile error)
 3. `env_missing_database_url` (Missing environment variable)
@@ -38,11 +39,12 @@ The evaluation harness introduced in Phase 8 executes a deterministic benchmark 
 6. `path_separator_cross_platform` (Platform path separator issue)
 
 ### 1.1 Non-Parametric Significance Testing Caveats
-* **Scenario Count ($N = 6$):**
+
+- **Scenario Count ($N = 6$):**
   Given the scenario count of $N=6$, statistical analysis employs the **Wilcoxon signed-rank test** for paired differences ($W^+$, two-tailed $p$-value) and **Cliff's Delta / Rank-Biserial Correlation** ($r = Z / \sqrt{N}$) per Hollander & Wolfe (1999).
-* **Sample Size Inherent Bounds:**
+- **Sample Size Inherent Bounds:**
   For $N=6$, the discrete sample space of signed ranks limits the minimum obtainable two-tailed $p$-value to $p = 1/2^{N-1} = 0.03125$. The normal approximation for $Z$ in small samples ($N < 20$) is an approximation.
-* **Interpretation of Results:**
+- **Interpretation of Results:**
   While baselines B2 (exact + fuzzy) and B3 (full system) achieve statistically significant superiority over B0 (no memory) with large effect sizes ($r = 0.883$ to $1.00$, $p < 0.05$), **users must not over-interpret these effect sizes as definitive population-level claims**. The benchmark results demonstrate determinism and recall efficacy within the fixture suite, but generalizability to arbitrary uncurated repositories requires ongoing evaluation.
 
 ---
@@ -95,16 +97,16 @@ Phase 5 introduced a multi-layered persisted-retrieval poisoning defense system.
 
 ### 3.1 POSIX vs Windows Concurrency
 
-* **POSIX Systems (Linux, macOS):**
+- **POSIX Systems (Linux, macOS):**
   The append-only store (`records.jsonl`) writes via `fs.promises.appendFile` with `O_APPEND`. On POSIX-compliant kernels, writes smaller than `PIPE_BUF` (4096 bytes on Linux) to files opened with `O_APPEND` are guaranteed atomic at the kernel level, allowing multiple processes to append without corruption.
-* **Windows Systems (NTFS):**
+- **Windows Systems (NTFS):**
   On Windows, file locking semantics differ. Node's `appendFile` uses `FILE_APPEND_DATA`, and asynchronous operations within a single Node.js event loop are serialized via libuv. Tests in `tests/unit/storage.test.ts` verify that concurrent promises within the process append cleanly without data loss. However, multi-process writes across separate operating system processes without shared locking may experience handle contention under high write volume. In multi-agent configurations on Windows, all writes should be mediated through a single MCP server instance.
 
 ### 3.2 Index Recovery Semantics
 
-* The authoritative source of truth is always `records.jsonl`.
-* The SQLite file (`index.db`) is a cache. If the index is deleted or corrupted, it can be fully rebuilt by replaying `records.jsonl`.
-* If a corrupted line is detected in `records.jsonl` (e.g., partial write caused by a sudden system power failure), `JsonlStorage.readAll()` skips the malformed line, emits a structured JSON warning on `stderr`, and successfully loads all surrounding valid records.
+- The authoritative source of truth is always `records.jsonl`.
+- The SQLite file (`index.db`) is a cache. If the index is deleted or corrupted, it can be fully rebuilt by replaying `records.jsonl`.
+- If a corrupted line is detected in `records.jsonl` (e.g., partial write caused by a sudden system power failure), `JsonlStorage.readAll()` skips the malformed line, emits a structured JSON warning on `stderr`, and successfully loads all surrounding valid records.
 
 ---
 
@@ -113,21 +115,23 @@ Phase 5 introduced a multi-layered persisted-retrieval poisoning defense system.
 Empirical measurement using the adversarial benchmark suite (`tests/security/adversarial-redaction.test.ts`) establishes the exact performance boundaries of the two-layer redaction engine:
 
 ### 4.1 Precision & Recall Metrics
-* **Precision:** **100.0%** across clean compiler output, code traces, and repeated buffers. Zero false positives observed on normal code.
-* **Recall on Standard Cleartext Credentials:** **100.0%** (AWS, GitHub PAT, OpenAI, Anthropic, URI basic auth credentials).
-* **Recall on Adversarial Evasions:** **63.6%** (7/11 adversarial variants caught; evasions primarily due to character segmentation or encoding).
+
+- **Precision:** **100.0%** across clean compiler output, code traces, and repeated buffers. Zero false positives observed on normal code.
+- **Recall on Standard Cleartext Credentials:** **100.0%** (AWS, GitHub PAT, OpenAI, Anthropic, URI basic auth credentials).
+- **Recall on Adversarial Evasions:** **63.6%** (7/11 adversarial variants caught; evasions primarily due to character segmentation or encoding).
 
 ### 4.2 Defended Vectors
+
 1. **Direct Credential Injection:** Known patterns (GitHub PAT, OpenAI API key, Anthropic API key, AWS keys, JWTs, PEM private keys, URI basic auth).
 2. **High-Entropy Tokens:** Unlabeled Base64 and high-diversity alphanumeric tokens $\ge 24$ characters with Shannon entropy $H(X) \ge 4.5$ bits/char.
 3. **JSON-Quoted & Escaped Secrets:** Direct string literals in JSON blobs as well as Unicode-escaped prefixes (`\u0067hp_...`) are captured by Layer 2 entropy analysis.
 
 ### 4.3 Explicitly Uncovered Evasion Vectors
+
 1. **Interleaved Whitespace:** Tokens segmented by spaces or punctuation (`g h p _ A 1 B 2 ...`) disrupt contiguous tokenization for both regex and entropy calculation.
 2. **URL / Percent-Encoding:** Tokens encoded as percent-escaped byte sequences (`%41%42...`) evade regex patterns and entropy token boundary filters.
 3. **Sub-Threshold / Truncated Keys:** Partial keys under 14 characters for regex or under 24 characters for entropy analysis are not redacted to prevent catastrophic false-positive rates on normal code identifiers.
 4. **Hexadecimal Secrets Without Known Prefixes:** The hexadecimal character set (`0-9`, `a-f`) possesses a theoretical maximum Shannon entropy of $H_{max} = \log_2(16) = 4.0\text{ bits/char}$. Consequently, purely hexadecimal tokens without a recognized pattern prefix cannot meet the $4.5\text{ bits/char}$ threshold required to distinguish Base64 secrets from natural English prose.
-
 
 ---
 

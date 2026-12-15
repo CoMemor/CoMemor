@@ -103,11 +103,7 @@ function isSpdxAllowed(rawLicense) {
   if (ALLOWED_LICENSES.has(expr)) return true;
 
   // Tokenize parentheses, AND, OR, and license identifiers
-  const tokens = expr
-    .replace(/\(/g, ' ( ')
-    .replace(/\)/g, ' ) ')
-    .trim()
-    .split(/\s+/);
+  const tokens = expr.replace(/\(/g, ' ( ').replace(/\)/g, ' ) ').trim().split(/\s+/);
 
   let pos = 0;
   function parseOr() {

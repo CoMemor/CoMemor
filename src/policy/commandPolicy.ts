@@ -217,6 +217,147 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
   return { risk, riskReasons: reasons };
 }
 
+/**
+ * Non-executing command tokenizer that preserves quoted argument boundaries,
+ * handles escaped quotes/backslashes inside double quotes, and rejects
+ * unterminated quotes without invoking a shell.
+ */
+export function tokenizeCommand(
+  input: string,
+): { ok: true; tokens: string[] } | { ok: false; error: string } {
+  const tokens: string[] = [];
+  let current = '';
+  let inToken = false;
+  let quote: '"' | "'" | null = null;
+
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charAt(i);
+    const next = input[i + 1];
+
+    if (quote !== null) {
+      if (quote === '"' && ch === '\\' && (next === '"' || next === '\\')) {
+        current += next;
+        i++;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+        continue;
+      }
+      current += ch;
+      continue;
+    }
+
+    if (/\s/.test(ch)) {
+      if (inToken) {
+        tokens.push(current);
+        current = '';
+        inToken = false;
+      }
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      inToken = true;
+      continue;
+    }
+
+    if (ch === '\\' && (next === '"' || next === "'")) {
+      current += next;
+      inToken = true;
+      i++;
+      continue;
+    }
+
+    current += ch;
+    inToken = true;
+  }
+
+  if (quote !== null) {
+    return {
+      ok: false,
+      error: `Malformed command: unterminated ${quote === '"' ? 'double' : 'single'} quote`,
+    };
+  }
+
+  if (inToken) {
+    tokens.push(current);
+  }
+
+  return { ok: true, tokens };
+}
+
+function isWindowsDrivePath(p: string): boolean {
+  return /^[a-zA-Z]:(?:[\\/]|$)/.test(p);
+}
+
+/**
+ * Windows drive-relative paths such as `D:secret.txt` (drive letter, colon, no separator).
+ * These resolve against the per-drive current directory on Windows, so they can escape the
+ * workspace. They are only meaningful on a Windows workspace: on POSIX, `D:foo` is an ordinary
+ * filename and must not be rejected.
+ */
+function isWindowsDriveRelativePath(p: string): boolean {
+  return /^[a-zA-Z]:/.test(p);
+}
+
+function isUncPath(p: string): boolean {
+  return /^(?:\\\\|\/\/)[^\\/]/.test(p);
+}
+
+/**
+ * Cross-platform workspace containment check.
+ * Rejects UNC paths, cross-drive Windows paths, Windows drive paths evaluated
+ * against POSIX workspaces, and normalizes mixed separators and Windows casing.
+ */
+export function isOutsideWorkspace(workspaceRoot: string, candidate: string): boolean {
+  if (isUncPath(candidate)) {
+    return true;
+  }
+
+  const candIsWin = isWindowsDrivePath(candidate);
+  const rootIsWin = isWindowsDrivePath(workspaceRoot);
+
+  if (candIsWin && !rootIsWin) {
+    return true;
+  }
+
+  if (rootIsWin) {
+    const normRoot = path.win32.resolve(workspaceRoot);
+    if (candIsWin && candidate.charAt(0).toLowerCase() !== normRoot.charAt(0).toLowerCase()) {
+      return true;
+    }
+    const normCand = candidate.replace(/\//g, '\\');
+    const resolved = path.win32.resolve(normRoot, normCand);
+    const relative = path.win32.relative(normRoot.toLowerCase(), resolved.toLowerCase());
+    return relative.startsWith('..') || path.win32.isAbsolute(relative);
+  }
+
+  const normRoot = path.posix.resolve(workspaceRoot);
+  const normCand = candidate.replace(/\\/g, '/');
+  const resolved = path.posix.resolve(normRoot, normCand);
+  const relative = path.posix.relative(normRoot, resolved);
+  return relative.startsWith('..') || path.posix.isAbsolute(relative);
+}
+
+/**
+ * Decides whether an argument should be run through the workspace containment check.
+ * Drive-relative paths (`D:secret.txt`) count as path-like only when the workspace root is a
+ * Windows path, so POSIX filenames containing `:` are not falsely rejected.
+ */
+export function isPathLikeArgument(workspaceRoot: string, cand: string): boolean {
+  return (
+    cand.includes('/') ||
+    cand.includes('\\') ||
+    cand.includes('..') ||
+    path.isAbsolute(cand) ||
+    isWindowsDrivePath(cand) ||
+    isUncPath(cand) ||
+    (isWindowsDrivePath(workspaceRoot) && isWindowsDriveRelativePath(cand))
+  );
+}
+
 export class CommandPolicyEngine {
   private workspaceRoot: string;
   private memoryDir: string;
@@ -275,7 +416,17 @@ export class CommandPolicyEngine {
     }
 
     // 3. Parse binary and arguments without shell evaluation
-    const parts = trimmed.split(/\s+/);
+    const tokenized = tokenizeCommand(trimmed);
+    if (!tokenized.ok) {
+      return {
+        allowed: false,
+        reason: tokenized.error,
+        risk: 'high',
+        riskReasons: [tokenized.error],
+      };
+    }
+
+    const parts = tokenized.tokens;
     const rawBinary = parts[0] ?? '';
     const binary = path
       .basename(rawBinary)
@@ -343,26 +494,17 @@ export class CommandPolicyEngine {
       for (const cand of candidates) {
         if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
 
-        const isPathLike =
-          cand.includes('/') ||
-          cand.includes('\\') ||
-          cand.includes('..') ||
-          path.isAbsolute(cand) ||
-          /^[a-zA-Z]:[\\/]/.test(cand);
+        const isPathLike = isPathLikeArgument(this.workspaceRoot, cand);
 
-        if (isPathLike) {
-          const resolved = path.resolve(this.workspaceRoot, cand);
-          const relative = path.relative(this.workspaceRoot, resolved);
-          if (relative.startsWith('..') || path.isAbsolute(relative)) {
-            return {
-              allowed: false,
-              reason: `Workspace escape attempt detected in argument: '${arg}' (resolves outside workspace root)`,
-              risk: 'high',
-              riskReasons: [
-                `Argument '${arg}' resolves outside the workspace root. Path traversal is prohibited.`,
-              ],
-            };
-          }
+        if (isPathLike && isOutsideWorkspace(this.workspaceRoot, cand)) {
+          return {
+            allowed: false,
+            reason: `Workspace escape attempt detected in argument: '${arg}' (resolves outside workspace root)`,
+            risk: 'high',
+            riskReasons: [
+              `Argument '${arg}' resolves outside the workspace root. Path traversal is prohibited.`,
+            ],
+          };
         }
       }
     }
@@ -392,6 +534,9 @@ export class CommandPolicyEngine {
     try {
       const content = fs.readFileSync(resolvedPath, 'utf8');
       const lines = content.split('\n').filter((l) => l.trim().length > 0);
+      // The file is an append-only audit log: the latest matching decision wins,
+      // so a later reject/deny revokes an earlier approve (and vice versa).
+      let latestDecision: 'approve' | 'reject' | 'deny' | undefined;
       for (const line of lines) {
         try {
           const parsed: unknown = JSON.parse(line);
@@ -409,21 +554,17 @@ export class CommandPolicyEngine {
             continue; // Skip malformed lines
           }
 
-          if (record.decision === 'approve') {
-            const commandMatches = record.command.trim() === commandString.trim();
-            if (approvalId) {
-              if (record.approvalId === approvalId && commandMatches) {
-                return true;
-              }
-            } else if (commandMatches) {
-              return true;
-            }
+          const commandMatches = record.command.trim() === commandString.trim();
+          const idMatches = approvalId ? record.approvalId === approvalId : true;
+          if (commandMatches && idMatches) {
+            latestDecision = record.decision;
           }
         } catch {
           // Skip corrupted line and continue evaluating
           continue;
         }
       }
+      return latestDecision === 'approve';
     } catch {
       return false;
     }

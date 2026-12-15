@@ -2,7 +2,7 @@
 
 **Status:** Accepted  
 **Date:** 2026-09-10  
-**Deciders:** Project team  
+**Deciders:** Project team
 
 ---
 
@@ -11,6 +11,7 @@
 The CoMemor system provides a web-based management and inspection dashboard (Memory Console) for reviewing records, inspecting retrieval scores, managing approvals, and viewing audit/benchmark logs.
 
 However:
+
 - The MCP server communicates with its host (e.g. Claude Desktop, Cursor) over `stdio`. Any network listeners, ports, or long-running HTTP server loops within the MCP server process increase attack surface and risk protocol deadlock or stdout corruption.
 - Stdio MCP servers should remain lightweight, ephemeral, and strictly protocol-compliant.
 - A compromise of the dashboard web application must not compromise the integrity of the MCP server runtime or execute commands with the agent's permissions.

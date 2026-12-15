@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-only
 
-name: "SPDX & REUSE Check"
+name: 'SPDX & REUSE Check'
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   spdx:
-    name: "Verify SPDX Headers & REUSE Compliance"
+    name: 'Verify SPDX Headers & REUSE Compliance'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
