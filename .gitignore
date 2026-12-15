@@ -73,9 +73,10 @@ dist-benchmark/
 # Raw design assets
 Logo maker project*.png
 
-# Cloudflare local variables
+# Cloudflare local variables & dev state
 .dev.vars
 .dev.vars.*
+.wrangler/
 
 # Generated third-party license audit artifact
 THIRD_PARTY_LICENSES.txt
