@@ -234,6 +234,7 @@
     - Added per-line error isolation to skip malformed/truncated lines gracefully.
     - Added strict structural schema validation (`approvalId`, `command`, `decision`).
     - Enforced that when `approvalId` is provided, **both** `record.approvalId === approvalId` AND `record.command.trim() === commandString.trim()` must match.
+    - Treats `approvals-resolved.jsonl` as an append-only audit log in which the **latest** matching decision wins: a later `reject`/`deny` revokes an earlier `approve` for the same command/approval ID, and a later `approve` supersedes an earlier `reject`/`deny`.
   - Added dedicated test suite `tests/security/command-policy-hardening.test.ts`.
 - **Evidence:**
   - Ran `npx vitest run tests/security/command-policy-hardening.test.ts`:
@@ -255,6 +256,7 @@
   - Hardened path containment check in `src/policy/commandPolicy.ts`:
     - Evaluates both positional arguments and `--flag=value` option paths.
     - Inspects any path-like candidate (`/`, `\`, `..`, `path.isAbsolute(cand)`, Windows drive letters).
+    - Treats drive-relative Windows arguments such as `D:secret.txt` (drive letter and colon, no separator) as path-like when the workspace root is a Windows path (`isPathLikeArgument()`), so they reach the containment check. On POSIX workspaces such names remain ordinary filenames and are not rejected.
     - Checks `path.relative(this.workspaceRoot, resolved)`. If the relative path starts with `..` or is absolute, rejects immediately with `allowed: false` and risk `high`.
   - Added test cases in `tests/security/command-policy-hardening.test.ts`.
 - **Evidence:**
