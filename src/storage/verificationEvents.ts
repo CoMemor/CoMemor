@@ -48,9 +48,10 @@ export class VerificationEventStore {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    // Ensure the file exists so proper-lockfile can lock it
+    // Ensure the file exists so proper-lockfile can lock it. Append mode never
+    // truncates a file another process may have created and written meanwhile.
     if (!fs.existsSync(this.eventsPath)) {
-      fs.writeFileSync(this.eventsPath, '', { encoding: 'utf8' });
+      fs.writeFileSync(this.eventsPath, '', { encoding: 'utf8', flag: 'a' });
     }
   }
 
