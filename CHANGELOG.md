@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Approval revocation ignored (`src/policy/commandPolicy.ts`):** `hasResolvedApproval()` returned `true` on the first matching `approve` entry in `approvals-resolved.jsonl`, even if a later `reject`/`deny` for the same command/approval ID had been appended. It now evaluates the append-only log in order and returns `true` only if the latest matching decision is `approve`.
 - **Lockfile staleness false positives (`src/core/staleness.ts`):** `checkRecordStaleness` previously compared `sha256:`-prefixed hashes from its own `getLockfileHashes` against the raw SHA-256 hex digests persisted by `record_failure` via `buildEnvironmentSnapshot`, and covered a smaller lockfile set (`npm-shrinkwrap.json` and `Pipfile.lock` were omitted). Every record created in a workspace containing a lockfile was therefore permanently flagged stale with a false "lockfile changed" reason. Staleness evaluation now reuses the single canonical `getLockfileHashes` implementation from `src/core/environment.ts` (raw hex, full lockfile set) and compares digests tolerantly so legacy prefixed values still match.
 
 ---

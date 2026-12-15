@@ -234,6 +234,7 @@
     - Added per-line error isolation to skip malformed/truncated lines gracefully.
     - Added strict structural schema validation (`approvalId`, `command`, `decision`).
     - Enforced that when `approvalId` is provided, **both** `record.approvalId === approvalId` AND `record.command.trim() === commandString.trim()` must match.
+    - Treats `approvals-resolved.jsonl` as an append-only audit log in which the **latest** matching decision wins: a later `reject`/`deny` revokes an earlier `approve` for the same command/approval ID, and a later `approve` supersedes an earlier `reject`/`deny`.
   - Added dedicated test suite `tests/security/command-policy-hardening.test.ts`.
 - **Evidence:**
   - Ran `npx vitest run tests/security/command-policy-hardening.test.ts`:
