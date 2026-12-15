@@ -15,10 +15,12 @@ import { EmptyState } from './shared/EmptyState.js';
 import { ErrorState } from './shared/ErrorState.js';
 import { Skeleton } from './shared/Skeleton.js';
 import { formatNumber, formatRelative } from '../lib/format.js';
+import { shouldTriggerScreenRefresh } from '../lib/refresh.js';
 
 interface Props {
   onFetchAudit: () => Promise<SecurityAuditData | null>;
   onFetchRecordDetail: (id: string) => Promise<FullMemoryRecord | null>;
+  refreshSignal?: number;
 }
 
 function statusTone(status: string): 'success' | 'warning' | 'neutral' {
@@ -28,11 +30,16 @@ function statusTone(status: string): 'success' | 'warning' | 'neutral' {
   return 'neutral';
 }
 
-export function SecurityAuditScreen({ onFetchAudit, onFetchRecordDetail }: Props): ReactNode {
+export function SecurityAuditScreen({
+  onFetchAudit,
+  onFetchRecordDetail,
+  refreshSignal,
+}: Props): ReactNode {
   const [data, setData] = useState<SecurityAuditData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const inspector = useRecordInspector(onFetchRecordDetail);
+  const lastRefreshSignalRef = useRef(0);
+  const inspector = useRecordInspector(onFetchRecordDetail, refreshSignal);
 
   const fetchRef = useRef(onFetchAudit);
   useEffect(() => {
@@ -54,6 +61,12 @@ export function SecurityAuditScreen({ onFetchAudit, onFetchRecordDetail }: Props
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (shouldTriggerScreenRefresh(refreshSignal, lastRefreshSignalRef)) {
+      void load();
+    }
+  }, [refreshSignal, load]);
 
   const header = (
     <PageHeader

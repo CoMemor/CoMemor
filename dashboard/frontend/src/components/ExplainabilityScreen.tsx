@@ -15,10 +15,12 @@ import { ErrorState } from './shared/ErrorState.js';
 import { Skeleton } from './shared/Skeleton.js';
 import { InfoTooltip } from './shared/InfoTooltip.js';
 import { formatPercent } from '../lib/format.js';
+import { shouldTriggerScreenRefresh } from '../lib/refresh.js';
 
 interface Props {
   onFetchExplainability: (query?: string) => Promise<ExplainabilityData | null>;
   onFetchRecordDetail: (id: string) => Promise<FullMemoryRecord | null>;
+  refreshSignal?: number;
 }
 
 const NOT_COMPUTED = 'Not computed';
@@ -67,18 +69,25 @@ function Filters({ c }: { c: ExplainabilityCandidate }): ReactNode {
 export function ExplainabilityScreen({
   onFetchExplainability,
   onFetchRecordDetail,
+  refreshSignal,
 }: Props): ReactNode {
   const [data, setData] = useState<ExplainabilityData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [queryInput, setQueryInput] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
-  const inspector = useRecordInspector(onFetchRecordDetail);
+  const activeQueryRef = useRef('');
+  const lastRefreshSignalRef = useRef(0);
+  const inspector = useRecordInspector(onFetchRecordDetail, refreshSignal);
 
   const fetchRef = useRef(onFetchExplainability);
   useEffect(() => {
     fetchRef.current = onFetchExplainability;
   }, [onFetchExplainability]);
+
+  useEffect(() => {
+    activeQueryRef.current = activeQuery;
+  }, [activeQuery]);
 
   const load = useCallback(async (query: string) => {
     setIsLoading(true);
@@ -95,6 +104,12 @@ export function ExplainabilityScreen({
   useEffect(() => {
     void load('');
   }, [load]);
+
+  useEffect(() => {
+    if (shouldTriggerScreenRefresh(refreshSignal, lastRefreshSignalRef)) {
+      void load(activeQueryRef.current);
+    }
+  }, [refreshSignal, load]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();

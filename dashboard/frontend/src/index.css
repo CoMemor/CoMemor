@@ -551,11 +551,48 @@ th.num {
 }
 
 .content {
+  position: relative;
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
   padding: 24px var(--gutter) 64px;
   flex: 1;
+  transition: opacity 150ms ease;
+}
+
+.content.is-refreshing {
+  opacity: 0.72;
+}
+
+.refresh-bar {
+  position: sticky;
+  top: var(--topbar-h);
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-bottom: 10px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--track);
+  z-index: 20;
+}
+
+.refresh-bar::after {
+  content: '';
+  display: block;
+  width: 38%;
+  height: 100%;
+  background: var(--accent);
+  animation: refresh-slide 0.7s ease-in-out infinite;
+}
+
+@keyframes refresh-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
 }
 
 /* ── Page header ─────────────────────────────────────────────────────── */

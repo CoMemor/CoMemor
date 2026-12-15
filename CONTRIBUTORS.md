@@ -14,3 +14,4 @@ If you are a contributor (or a past contributor signing the [CoMemor Individual 
 
 - **Aditya Mahajan** ([@Aditya8369](https://github.com/Aditya8369))
 - **Monica A** ([@monica-a-git](https://github.com/monica-a-git))
+- **Vivek Saw** ([@sawvivek](https://github.com/sawvivek))

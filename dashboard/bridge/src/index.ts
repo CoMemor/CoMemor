@@ -123,6 +123,18 @@ export function buildServer(customMemoryDir?: string) {
     methods: ['GET', 'POST', 'OPTIONS'],
   });
 
+  // Ensure live API responses are never cached by browsers across refreshes.
+  fastify.addHook('onSend', async (request, reply) => {
+    const pathname = (request.raw.url ?? '').split('?')[0] ?? '';
+    if (
+      pathname.startsWith('/api/') &&
+      pathname !== '/api/events' &&
+      !reply.hasHeader('Cache-Control')
+    ) {
+      reply.header('Cache-Control', 'no-store');
+    }
+  });
+
   const bridgeVersion = readBridgeVersion();
 
   // Serve static frontend assets if built

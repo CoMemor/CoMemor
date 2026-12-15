@@ -40,6 +40,7 @@ import type {
 } from './types.js';
 import { normalizeBenchmark, type BenchmarkResult } from './lib/benchmark.js';
 import { formatClock, workspaceNameFromMemoryDir } from './lib/format.js';
+import { evaluateLoadAllResult, executeRefreshCycle, type LoadAllSummary } from './lib/refresh.js';
 import { ErrorState } from './components/shared/ErrorState.js';
 
 import { OverviewScreen } from './components/OverviewScreen.js';
@@ -55,6 +56,8 @@ const CONSOLE_VERSION = '1.1.5';
 const THEME_KEY = 'agent-memory-theme';
 const SIDEBAR_KEY = 'agent-memory-sidebar-open';
 const MAX_EVENTS = 200;
+const REFRESH_MIN_FEEDBACK_MS = 300;
+const NO_STORE_FETCH: RequestInit = { cache: 'no-store' };
 
 /* ── Navigation model ────────────────────────────────────────────────── */
 type ScreenKey =
@@ -137,8 +140,17 @@ function DashboardShell(): ReactNode {
   const [isStreaming, setIsStreaming] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshSignal, setRefreshSignal] = useState(0);
+  const [sseReconnectNonce, setSseReconnectNonce] = useState(0);
   const [lastSync, setLastSync] = useState<Date | null>(null);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [refreshIssue, setRefreshIssue] = useState<{ title: string; description: string } | null>(
+    null,
+  );
+  const isRefreshingRef = useRef(false);
+  const isStreamingRef = useRef(false);
+  useEffect(() => {
+    isStreamingRef.current = isStreaming;
+  }, [isStreaming]);
 
   const activeKey = (location.pathname.replace(/^\//, '').split('/')[0] || 'overview') as ScreenKey;
   const activeScreen = SCREENS.find((s) => s.key === activeKey) ?? SCREENS[0]!;
@@ -190,7 +202,7 @@ function DashboardShell(): ReactNode {
   /* ── Bridge fetchers (paths, methods and fallbacks are unchanged) ── */
   const fetchStats = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch('/api/stats');
+      const res = await fetch('/api/stats', NO_STORE_FETCH);
       if (res.ok) {
         setStats((await res.json()) as MemoryStats);
         setLastSync(new Date());
@@ -204,7 +216,7 @@ function DashboardShell(): ReactNode {
 
   const fetchRecords = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch('/api/records?limit=100');
+      const res = await fetch('/api/records?limit=100', NO_STORE_FETCH);
       if (res.ok) {
         setRecords((await res.json()) as MemoryRecordSummary[]);
         setLastSync(new Date());
@@ -216,23 +228,27 @@ function DashboardShell(): ReactNode {
     return false;
   }, []);
 
-  const fetchApprovals = useCallback(async (): Promise<void> => {
+  const fetchApprovals = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch('/api/approvals');
+      const res = await fetch('/api/approvals', NO_STORE_FETCH);
       if (res.ok) {
         setApprovals((await res.json()) as PendingApproval[]);
-        return;
+        return true;
       }
-      const fallback = await fetch('/api/pending-approvals');
-      if (fallback.ok) setApprovals((await fallback.json()) as PendingApproval[]);
+      const fallback = await fetch('/api/pending-approvals', NO_STORE_FETCH);
+      if (fallback.ok) {
+        setApprovals((await fallback.json()) as PendingApproval[]);
+        return true;
+      }
     } catch (e) {
       console.warn('Failed to fetch approvals from bridge:', e);
     }
+    return false;
   }, []);
 
   const fetchHealth = useCallback(async (): Promise<boolean> => {
     try {
-      const res = await fetch('/api/health');
+      const res = await fetch('/api/health', NO_STORE_FETCH);
       if (res.ok) {
         setHealth((await res.json()) as BridgeHealth);
         return true;
@@ -244,24 +260,35 @@ function DashboardShell(): ReactNode {
     return false;
   }, []);
 
-  const loadAll = useCallback(async (): Promise<boolean> => {
-    const [statsOk, recordsOk, , healthOk] = await Promise.all([
+  const loadAll = useCallback(async (): Promise<LoadAllSummary> => {
+    const [statsOk, recordsOk, approvalsOk, healthOk] = await Promise.all([
       fetchStats(),
       fetchRecords(),
       fetchApprovals(),
       fetchHealth(),
     ]);
-    return statsOk || recordsOk || healthOk;
+    return evaluateLoadAllResult({ statsOk, recordsOk, approvalsOk, healthOk });
   }, [fetchStats, fetchRecords, fetchApprovals, fetchHealth]);
+
+  const applySummary = useCallback((summary: LoadAllSummary) => {
+    if (summary.reachable) {
+      setLastSync(new Date());
+    }
+    if (summary.errorTitle && summary.errorDescription) {
+      setRefreshIssue({ title: summary.errorTitle, description: summary.errorDescription });
+    } else {
+      setRefreshIssue(null);
+    }
+  }, []);
 
   /* Initial load */
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    setFetchError(null);
+    setRefreshIssue(null);
     void loadAll()
-      .then((ok) => {
-        if (!cancelled && !ok) setFetchError('Could not reach the local bridge server.');
+      .then((summary) => {
+        if (!cancelled) applySummary(summary);
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -269,7 +296,7 @@ function DashboardShell(): ReactNode {
     return () => {
       cancelled = true;
     };
-  }, [loadAll]);
+  }, [loadAll, applySummary]);
 
   /* Live event stream. Duplicates (replayed history after a reconnect) are dropped. */
   const seenEvents = useRef<Set<string>>(new Set());
@@ -289,7 +316,7 @@ function DashboardShell(): ReactNode {
       eventSource = new EventSource('/api/events');
       eventSource.onopen = () => {
         setIsStreaming(true);
-        setFetchError(null);
+        setRefreshIssue((prev) => (prev?.title === 'Connection problem' ? null : prev));
       };
       eventSource.onmessage = (e: MessageEvent<string>) => {
         if (seenEvents.current.has(e.data)) return;
@@ -317,23 +344,33 @@ function DashboardShell(): ReactNode {
       if (refreshTimer !== null) window.clearTimeout(refreshTimer);
       eventSource?.close();
     };
-  }, [fetchStats, fetchRecords, fetchApprovals]);
+  }, [fetchStats, fetchRecords, fetchApprovals, sseReconnectNonce]);
 
   const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      const ok = await loadAll();
-      setFetchError(ok ? null : 'Could not reach the local bridge server.');
-    } finally {
-      setIsRefreshing(false);
+    const { skipped, summary } = await executeRefreshCycle({
+      inFlightRef: isRefreshingRef,
+      isStreaming: isStreamingRef.current,
+      minFeedbackMs: REFRESH_MIN_FEEDBACK_MS,
+      loadAll,
+      onStart: () => setIsRefreshing(true),
+      onTriggerScreenRefresh: () => setRefreshSignal((n) => n + 1),
+      onReconnectStream: () => {
+        seenEvents.current.clear();
+        setEvents([]);
+        setSseReconnectNonce((n) => n + 1);
+      },
+      onFinish: () => setIsRefreshing(false),
+    });
+    if (!skipped && summary) {
+      applySummary(summary);
     }
-  }, [loadAll]);
+  }, [loadAll, applySummary]);
 
   /* ── Screen-level handlers ── */
   const handleFetchRecordDetail = useCallback(
     async (id: string): Promise<FullMemoryRecord | null> => {
       try {
-        const res = await fetch(`/api/records/${id}`);
+        const res = await fetch(`/api/records/${id}`, NO_STORE_FETCH);
         if (res.ok) return (await res.json()) as FullMemoryRecord;
       } catch (e) {
         console.warn('Failed to fetch record detail:', e);
@@ -370,7 +407,7 @@ function DashboardShell(): ReactNode {
         const url = query
           ? `/api/explainability?query=${encodeURIComponent(query)}`
           : '/api/explainability';
-        const res = await fetch(url);
+        const res = await fetch(url, NO_STORE_FETCH);
         if (res.ok) return (await res.json()) as ExplainabilityData;
       } catch (e) {
         console.warn('Failed to fetch explainability data:', e);
@@ -382,7 +419,7 @@ function DashboardShell(): ReactNode {
 
   const handleFetchAudit = useCallback(async (): Promise<SecurityAuditData | null> => {
     try {
-      const res = await fetch('/api/security-audit');
+      const res = await fetch('/api/security-audit', NO_STORE_FETCH);
       if (res.ok) return (await res.json()) as SecurityAuditData;
     } catch (e) {
       console.warn('Failed to fetch audit data:', e);
@@ -400,7 +437,7 @@ function DashboardShell(): ReactNode {
     let malformed = false;
     for (const url of ['/api/benchmarks/latest', '/api/benchmark']) {
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, NO_STORE_FETCH);
         reachable = true;
         if (res.ok) {
           const view = normalizeBenchmark(await res.json());
@@ -566,6 +603,7 @@ function DashboardShell(): ReactNode {
               className="btn btn-secondary btn-sm"
               onClick={() => void handleRefresh()}
               disabled={isRefreshing}
+              aria-busy={isRefreshing}
               title="Reload stats, records, approvals and bridge health"
               aria-label="Refresh data"
             >
@@ -574,7 +612,7 @@ function DashboardShell(): ReactNode {
                 strokeWidth={1.75}
                 className={isRefreshing ? 'spin' : undefined}
               />
-              <span className="desktop-only">Refresh</span>
+              <span className="desktop-only">{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
             </button>
             <button
               type="button"
@@ -592,11 +630,17 @@ function DashboardShell(): ReactNode {
           </div>
         </header>
 
-        <main id="main" className="content" tabIndex={-1}>
-          {fetchError && (
+        <main
+          id="main"
+          className={isRefreshing ? 'content is-refreshing' : 'content'}
+          aria-busy={isRefreshing}
+          tabIndex={-1}
+        >
+          {isRefreshing && <div className="refresh-bar" aria-hidden="true" />}
+          {refreshIssue && (
             <ErrorState
-              title="Connection problem"
-              description={`${fetchError} Start the dashboard with the CoMemor CLI, then retry.`}
+              title={refreshIssue.title}
+              description={refreshIssue.description}
               onRetry={() => void handleRefresh()}
               retrying={isRefreshing}
             />
@@ -614,7 +658,7 @@ function DashboardShell(): ReactNode {
                   pendingApprovals={approvals.length}
                   health={health}
                   isStreaming={isStreaming}
-                  isLoading={isLoading}
+                  isLoading={isLoading || isRefreshing}
                   onNavigate={goTo}
                 />
               }
@@ -635,8 +679,9 @@ function DashboardShell(): ReactNode {
                 <RecordBrowserScreen
                   records={records}
                   totalCount={stats?.totalRecords}
-                  isLoading={isLoading}
+                  isLoading={isLoading || isRefreshing}
                   onFetchDetail={handleFetchRecordDetail}
+                  refreshSignal={refreshSignal}
                 />
               }
             />
@@ -646,6 +691,7 @@ function DashboardShell(): ReactNode {
                 <ExplainabilityScreen
                   onFetchExplainability={handleFetchExplainability}
                   onFetchRecordDetail={handleFetchRecordDetail}
+                  refreshSignal={refreshSignal}
                 />
               }
             />
@@ -654,9 +700,11 @@ function DashboardShell(): ReactNode {
               element={
                 <ApprovalQueueScreen
                   approvals={approvals}
-                  isLoading={isLoading}
+                  isLoading={isLoading || isRefreshing}
                   onDecision={handleDecision}
-                  onRefresh={fetchApprovals}
+                  onRefresh={async () => {
+                    await fetchApprovals();
+                  }}
                 />
               }
             />
@@ -666,12 +714,18 @@ function DashboardShell(): ReactNode {
                 <SecurityAuditScreen
                   onFetchAudit={handleFetchAudit}
                   onFetchRecordDetail={handleFetchRecordDetail}
+                  refreshSignal={refreshSignal}
                 />
               }
             />
             <Route
               path="/benchmarks"
-              element={<BenchmarkScreen onFetchBenchmarks={handleFetchBenchmarks} />}
+              element={
+                <BenchmarkScreen
+                  onFetchBenchmarks={handleFetchBenchmarks}
+                  refreshSignal={refreshSignal}
+                />
+              }
             />
             <Route path="*" element={<Navigate to="/overview" replace />} />
           </Routes>
