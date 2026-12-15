@@ -17,6 +17,7 @@ describe('dashboard refresh behavior', () => {
   it('treats refresh as reachable with specific partial-failure notice when one non-critical endpoint fails', async () => {
     const inFlightRef = { current: false };
     let refreshSignal = 0;
+    const onReconnectStream = vi.fn();
 
     const result = await executeRefreshCycle({
       inFlightRef,
@@ -33,7 +34,7 @@ describe('dashboard refresh behavior', () => {
       onTriggerScreenRefresh: () => {
         refreshSignal += 1;
       },
-      onReconnectStream: vi.fn(),
+      onReconnectStream,
     });
 
     expect(result.skipped).toBe(false);
@@ -44,6 +45,7 @@ describe('dashboard refresh behavior', () => {
       errorDescription: 'Connected to the bridge, but failed to refresh: approvals.',
     });
     expect(refreshSignal).toBe(1);
+    expect(onReconnectStream).toHaveBeenCalledTimes(1);
     expect(inFlightRef.current).toBe(false);
   });
 

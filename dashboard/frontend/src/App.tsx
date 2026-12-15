@@ -354,7 +354,11 @@ function DashboardShell(): ReactNode {
       loadAll,
       onStart: () => setIsRefreshing(true),
       onTriggerScreenRefresh: () => setRefreshSignal((n) => n + 1),
-      onReconnectStream: () => setSseReconnectNonce((n) => n + 1),
+      onReconnectStream: () => {
+        seenEvents.current.clear();
+        setEvents([]);
+        setSseReconnectNonce((n) => n + 1);
+      },
       onFinish: () => setIsRefreshing(false),
     });
     if (!skipped && summary) {
@@ -626,7 +630,13 @@ function DashboardShell(): ReactNode {
           </div>
         </header>
 
-        <main id="main" className="content" tabIndex={-1}>
+        <main
+          id="main"
+          className={isRefreshing ? 'content is-refreshing' : 'content'}
+          aria-busy={isRefreshing}
+          tabIndex={-1}
+        >
+          {isRefreshing && <div className="refresh-bar" aria-hidden="true" />}
           {refreshIssue && (
             <ErrorState
               title={refreshIssue.title}
@@ -648,7 +658,7 @@ function DashboardShell(): ReactNode {
                   pendingApprovals={approvals.length}
                   health={health}
                   isStreaming={isStreaming}
-                  isLoading={isLoading}
+                  isLoading={isLoading || isRefreshing}
                   onNavigate={goTo}
                 />
               }
@@ -669,8 +679,9 @@ function DashboardShell(): ReactNode {
                 <RecordBrowserScreen
                   records={records}
                   totalCount={stats?.totalRecords}
-                  isLoading={isLoading}
+                  isLoading={isLoading || isRefreshing}
                   onFetchDetail={handleFetchRecordDetail}
+                  refreshSignal={refreshSignal}
                 />
               }
             />
@@ -689,7 +700,7 @@ function DashboardShell(): ReactNode {
               element={
                 <ApprovalQueueScreen
                   approvals={approvals}
-                  isLoading={isLoading}
+                  isLoading={isLoading || isRefreshing}
                   onDecision={handleDecision}
                   onRefresh={async () => {
                     await fetchApprovals();

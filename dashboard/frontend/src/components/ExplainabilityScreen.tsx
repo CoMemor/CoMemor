@@ -78,7 +78,7 @@ export function ExplainabilityScreen({
   const [activeQuery, setActiveQuery] = useState('');
   const activeQueryRef = useRef('');
   const lastRefreshSignalRef = useRef(0);
-  const inspector = useRecordInspector(onFetchRecordDetail);
+  const inspector = useRecordInspector(onFetchRecordDetail, refreshSignal);
 
   const fetchRef = useRef(onFetchExplainability);
   useEffect(() => {

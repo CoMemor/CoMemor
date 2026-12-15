@@ -29,6 +29,7 @@ interface Props {
   totalCount?: number;
   isLoading?: boolean;
   onFetchDetail: (id: string) => Promise<FullMemoryRecord | null>;
+  refreshSignal?: number;
 }
 
 type StatusFilter = 'all' | 'verified' | 'unverified' | 'failed' | 'quarantined';
@@ -65,6 +66,7 @@ export function RecordBrowserScreen({
   totalCount,
   isLoading,
   onFetchDetail,
+  refreshSignal,
 }: Props): ReactNode {
   const [searchTerm, setSearchTerm] = useState('');
   const [familyFilter, setFamilyFilter] = useState('all');
@@ -72,7 +74,7 @@ export function RecordBrowserScreen({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDesc, setSortDesc] = useState(true);
-  const inspector = useRecordInspector(onFetchDetail);
+  const inspector = useRecordInspector(onFetchDetail, refreshSignal);
 
   // Press "/" anywhere (outside an input) to jump to the search box.
   useEffect(() => {

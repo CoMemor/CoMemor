@@ -39,7 +39,7 @@ export function SecurityAuditScreen({
   const [isLoading, setIsLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const lastRefreshSignalRef = useRef(0);
-  const inspector = useRecordInspector(onFetchRecordDetail);
+  const inspector = useRecordInspector(onFetchRecordDetail, refreshSignal);
 
   const fetchRef = useRef(onFetchAudit);
   useEffect(() => {

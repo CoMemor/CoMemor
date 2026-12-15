@@ -85,9 +85,7 @@ export async function executeRefreshCycle(options: {
   options.inFlightRef.current = true;
   options.onStart?.();
   options.onTriggerScreenRefresh();
-  if (!options.isStreaming) {
-    options.onReconnectStream();
-  }
+  options.onReconnectStream();
 
   try {
     const minDelay = options.minFeedbackMs ?? 0;
