@@ -15,6 +15,7 @@ import { ErrorState } from './shared/ErrorState.js';
 import { Skeleton } from './shared/Skeleton.js';
 import { InfoTooltip } from './shared/InfoTooltip.js';
 import { formatPercent } from '../lib/format.js';
+import { shouldTriggerScreenRefresh } from '../lib/refresh.js';
 
 interface Props {
   onFetchExplainability: (query?: string) => Promise<ExplainabilityData | null>;
@@ -76,6 +77,7 @@ export function ExplainabilityScreen({
   const [queryInput, setQueryInput] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const activeQueryRef = useRef('');
+  const lastRefreshSignalRef = useRef(0);
   const inspector = useRecordInspector(onFetchRecordDetail);
 
   const fetchRef = useRef(onFetchExplainability);
@@ -104,7 +106,7 @@ export function ExplainabilityScreen({
   }, [load]);
 
   useEffect(() => {
-    if (refreshSignal !== undefined && refreshSignal > 0) {
+    if (shouldTriggerScreenRefresh(refreshSignal, lastRefreshSignalRef)) {
       void load(activeQueryRef.current);
     }
   }, [refreshSignal, load]);

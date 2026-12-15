@@ -15,6 +15,7 @@ import { EmptyState } from './shared/EmptyState.js';
 import { ErrorState } from './shared/ErrorState.js';
 import { Skeleton } from './shared/Skeleton.js';
 import { formatNumber, formatRelative } from '../lib/format.js';
+import { shouldTriggerScreenRefresh } from '../lib/refresh.js';
 
 interface Props {
   onFetchAudit: () => Promise<SecurityAuditData | null>;
@@ -37,6 +38,7 @@ export function SecurityAuditScreen({
   const [data, setData] = useState<SecurityAuditData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const lastRefreshSignalRef = useRef(0);
   const inspector = useRecordInspector(onFetchRecordDetail);
 
   const fetchRef = useRef(onFetchAudit);
@@ -61,7 +63,7 @@ export function SecurityAuditScreen({
   }, [load]);
 
   useEffect(() => {
-    if (refreshSignal !== undefined && refreshSignal > 0) {
+    if (shouldTriggerScreenRefresh(refreshSignal, lastRefreshSignalRef)) {
       void load();
     }
   }, [refreshSignal, load]);

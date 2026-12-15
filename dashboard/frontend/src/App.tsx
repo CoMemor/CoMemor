@@ -40,6 +40,7 @@ import type {
 } from './types.js';
 import { normalizeBenchmark, type BenchmarkResult } from './lib/benchmark.js';
 import { formatClock, workspaceNameFromMemoryDir } from './lib/format.js';
+import { evaluateLoadAllResult, executeRefreshCycle, type LoadAllSummary } from './lib/refresh.js';
 import { ErrorState } from './components/shared/ErrorState.js';
 
 import { OverviewScreen } from './components/OverviewScreen.js';
@@ -142,7 +143,9 @@ function DashboardShell(): ReactNode {
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [sseReconnectNonce, setSseReconnectNonce] = useState(0);
   const [lastSync, setLastSync] = useState<Date | null>(null);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [refreshIssue, setRefreshIssue] = useState<{ title: string; description: string } | null>(
+    null,
+  );
   const isRefreshingRef = useRef(false);
   const isStreamingRef = useRef(false);
   useEffect(() => {
@@ -257,24 +260,35 @@ function DashboardShell(): ReactNode {
     return false;
   }, []);
 
-  const loadAll = useCallback(async (): Promise<boolean> => {
+  const loadAll = useCallback(async (): Promise<LoadAllSummary> => {
     const [statsOk, recordsOk, approvalsOk, healthOk] = await Promise.all([
       fetchStats(),
       fetchRecords(),
       fetchApprovals(),
       fetchHealth(),
     ]);
-    return healthOk && statsOk && recordsOk && approvalsOk;
+    return evaluateLoadAllResult({ statsOk, recordsOk, approvalsOk, healthOk });
   }, [fetchStats, fetchRecords, fetchApprovals, fetchHealth]);
+
+  const applySummary = useCallback((summary: LoadAllSummary) => {
+    if (summary.reachable) {
+      setLastSync(new Date());
+    }
+    if (summary.errorTitle && summary.errorDescription) {
+      setRefreshIssue({ title: summary.errorTitle, description: summary.errorDescription });
+    } else {
+      setRefreshIssue(null);
+    }
+  }, []);
 
   /* Initial load */
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
-    setFetchError(null);
+    setRefreshIssue(null);
     void loadAll()
-      .then((ok) => {
-        if (!cancelled && !ok) setFetchError('Could not reach the local bridge server.');
+      .then((summary) => {
+        if (!cancelled) applySummary(summary);
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -282,7 +296,7 @@ function DashboardShell(): ReactNode {
     return () => {
       cancelled = true;
     };
-  }, [loadAll]);
+  }, [loadAll, applySummary]);
 
   /* Live event stream. Duplicates (replayed history after a reconnect) are dropped. */
   const seenEvents = useRef<Set<string>>(new Set());
@@ -302,7 +316,7 @@ function DashboardShell(): ReactNode {
       eventSource = new EventSource('/api/events');
       eventSource.onopen = () => {
         setIsStreaming(true);
-        setFetchError(null);
+        setRefreshIssue((prev) => (prev?.title === 'Connection problem' ? null : prev));
       };
       eventSource.onmessage = (e: MessageEvent<string>) => {
         if (seenEvents.current.has(e.data)) return;
@@ -333,31 +347,20 @@ function DashboardShell(): ReactNode {
   }, [fetchStats, fetchRecords, fetchApprovals, sseReconnectNonce]);
 
   const handleRefresh = useCallback(async () => {
-    if (isRefreshingRef.current) return;
-    isRefreshingRef.current = true;
-    setIsRefreshing(true);
-    setRefreshSignal((n) => n + 1);
-    if (!isStreamingRef.current) {
-      setSseReconnectNonce((n) => n + 1);
+    const { skipped, summary } = await executeRefreshCycle({
+      inFlightRef: isRefreshingRef,
+      isStreaming: isStreamingRef.current,
+      minFeedbackMs: REFRESH_MIN_FEEDBACK_MS,
+      loadAll,
+      onStart: () => setIsRefreshing(true),
+      onTriggerScreenRefresh: () => setRefreshSignal((n) => n + 1),
+      onReconnectStream: () => setSseReconnectNonce((n) => n + 1),
+      onFinish: () => setIsRefreshing(false),
+    });
+    if (!skipped && summary) {
+      applySummary(summary);
     }
-    try {
-      const [ok] = await Promise.all([
-        loadAll(),
-        new Promise<void>((resolve) => {
-          window.setTimeout(resolve, REFRESH_MIN_FEEDBACK_MS);
-        }),
-      ]);
-      if (ok) {
-        setLastSync(new Date());
-        setFetchError(null);
-      } else {
-        setFetchError('Could not reach the local bridge server.');
-      }
-    } finally {
-      isRefreshingRef.current = false;
-      setIsRefreshing(false);
-    }
-  }, [loadAll]);
+  }, [loadAll, applySummary]);
 
   /* ── Screen-level handlers ── */
   const handleFetchRecordDetail = useCallback(
@@ -624,10 +627,10 @@ function DashboardShell(): ReactNode {
         </header>
 
         <main id="main" className="content" tabIndex={-1}>
-          {fetchError && (
+          {refreshIssue && (
             <ErrorState
-              title="Connection problem"
-              description={`${fetchError} Start the dashboard with the CoMemor CLI, then retry.`}
+              title={refreshIssue.title}
+              description={refreshIssue.description}
               onRetry={() => void handleRefresh()}
               retrying={isRefreshing}
             />
