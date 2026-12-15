@@ -42,7 +42,9 @@ export async function appendLockedJsonl(filePath: string, data: unknown): Promis
     fs.mkdirSync(dir, { recursive: true });
   }
   if (!fs.existsSync(resolved)) {
-    fs.writeFileSync(resolved, '', { encoding: 'utf8' });
+    // flag 'a' creates the file if absent but never truncates one created by
+    // another process between the check above and this write.
+    fs.writeFileSync(resolved, '', { encoding: 'utf8', flag: 'a' });
   }
 
   const line = (typeof data === 'string' ? data : JSON.stringify(data)) + '\n';
@@ -81,7 +83,7 @@ export function appendLockedJsonlSync(filePath: string, data: unknown): void {
     fs.mkdirSync(dir, { recursive: true });
   }
   if (!fs.existsSync(resolved)) {
-    fs.writeFileSync(resolved, '', { encoding: 'utf8' });
+    fs.writeFileSync(resolved, '', { encoding: 'utf8', flag: 'a' });
   }
 
   const line = (typeof data === 'string' ? data : JSON.stringify(data)) + '\n';
@@ -106,9 +108,10 @@ export class JsonlStorage {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    // Ensure the file exists so proper-lockfile can lock it
+    // Ensure the file exists so proper-lockfile can lock it. Append mode never
+    // truncates a file another process may have created and written meanwhile.
     if (!fs.existsSync(this.filePath)) {
-      fs.writeFileSync(this.filePath, '', { encoding: 'utf8' });
+      fs.writeFileSync(this.filePath, '', { encoding: 'utf8', flag: 'a' });
     }
   }
 

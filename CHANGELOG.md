@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **JSONL append data loss during file creation (`src/storage/jsonl.ts`, `src/storage/verificationEvents.ts`):** the record and verification-event logs were pre-created with `fs.writeFileSync(path, '')`, whose default `w` flag truncates. When another process created and appended to the file between the existence check and that write, its record was silently lost. File creation now uses append mode (`flag: 'a'`), which creates the file when absent and never truncates one written concurrently; regression tests cover both logs.
 - **Lockfile staleness false positives (`src/core/staleness.ts`):** `checkRecordStaleness` previously compared `sha256:`-prefixed hashes from its own `getLockfileHashes` against the raw SHA-256 hex digests persisted by `record_failure` via `buildEnvironmentSnapshot`, and covered a smaller lockfile set (`npm-shrinkwrap.json` and `Pipfile.lock` were omitted). Every record created in a workspace containing a lockfile was therefore permanently flagged stale with a false "lockfile changed" reason. Staleness evaluation now reuses the single canonical `getLockfileHashes` implementation from `src/core/environment.ts` (raw hex, full lockfile set) and compares digests tolerantly so legacy prefixed values still match.
 
 ---
