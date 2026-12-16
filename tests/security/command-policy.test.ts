@@ -17,6 +17,7 @@ import {
   ALLOWED_BINARIES,
   tokenizeCommand,
   isOutsideWorkspace,
+  isPathLikeArgument,
 } from '../../src/policy/commandPolicy.js';
 
 function makeTmpDir(): string {
@@ -664,5 +665,29 @@ describe('Wilson-score lower bound', () => {
     const halfPass = calculateWilsonScoreLowerBound(5, 10);
     if (allPass === null || halfPass === null) throw new Error('Expected non-null Wilson bounds');
     expect(allPass).toBeGreaterThan(halfPass);
+  });
+});
+
+describe('isPathLikeArgument: drive-relative Windows paths', () => {
+  it('treats drive-relative paths as path-like for a Windows workspace root', () => {
+    expect(isPathLikeArgument('C:\\workspace', 'D:secret.txt')).toBe(true);
+    expect(isPathLikeArgument('C:\\workspace', 'c:secret.txt')).toBe(true);
+    // ...and they are then blocked by the containment check
+    expect(isOutsideWorkspace('C:\\workspace', 'D:secret.txt')).toBe(true);
+  });
+
+  it('does not treat drive-relative-looking names as path-like for a POSIX workspace root', () => {
+    expect(isPathLikeArgument('/srv/workspace', 'D:foo')).toBe(false);
+    expect(isPathLikeArgument('/srv/workspace', 'D:secret.txt')).toBe(false);
+  });
+
+  it('still treats full drive paths as path-like regardless of workspace root', () => {
+    expect(isPathLikeArgument('/srv/workspace', 'D:\\secret.txt')).toBe(true);
+    expect(isPathLikeArgument('C:\\workspace', 'D:\\secret.txt')).toBe(true);
+  });
+
+  it('does not flag ordinary arguments', () => {
+    expect(isPathLikeArgument('C:\\workspace', 'build')).toBe(false);
+    expect(isPathLikeArgument('C:\\workspace', 'pkg:name')).toBe(false);
   });
 });

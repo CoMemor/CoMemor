@@ -542,6 +542,16 @@ function isWindowsDrivePath(p: string): boolean {
   return /^[a-zA-Z]:(?:[\\/]|$)/.test(p);
 }
 
+/**
+ * Windows drive-relative paths such as `D:secret.txt` (drive letter, colon, no separator).
+ * These resolve against the per-drive current directory on Windows, so they can escape the
+ * workspace. They are only meaningful on a Windows workspace: on POSIX, `D:foo` is an ordinary
+ * filename and must not be rejected.
+ */
+function isWindowsDriveRelativePath(p: string): boolean {
+  return /^[a-zA-Z]:/.test(p);
+}
+
 function isUncPath(p: string): boolean {
   return /^(?:\\\\|\/\/)[^\\/]/.test(p);
 }
@@ -579,6 +589,23 @@ export function isOutsideWorkspace(workspaceRoot: string, candidate: string): bo
   const resolved = path.posix.resolve(normRoot, normCand);
   const relative = path.posix.relative(normRoot, resolved);
   return relative.startsWith('..') || path.posix.isAbsolute(relative);
+}
+
+/**
+ * Decides whether an argument should be run through the workspace containment check.
+ * Drive-relative paths (`D:secret.txt`) count as path-like only when the workspace root is a
+ * Windows path, so POSIX filenames containing `:` are not falsely rejected.
+ */
+export function isPathLikeArgument(workspaceRoot: string, cand: string): boolean {
+  return (
+    cand.includes('/') ||
+    cand.includes('\\') ||
+    cand.includes('..') ||
+    path.isAbsolute(cand) ||
+    isWindowsDrivePath(cand) ||
+    isUncPath(cand) ||
+    (isWindowsDrivePath(workspaceRoot) && isWindowsDriveRelativePath(cand))
+  );
 }
 
 export class CommandPolicyEngine {
@@ -741,13 +768,7 @@ export class CommandPolicyEngine {
     for (const { token, value } of argumentPathCandidates(args)) {
       if (value.length === 0) continue;
 
-      const isPathLike =
-        value.includes('/') ||
-        value.includes('\\') ||
-        value.includes('..') ||
-        path.isAbsolute(value) ||
-        isWindowsDrivePath(value) ||
-        isUncPath(value);
+      const isPathLike = isPathLikeArgument(this.workspaceRoot, value);
 
       if (isPathLike && isOutsideWorkspace(this.workspaceRoot, value)) {
         const attached = token === value ? '' : ` (attached value '${value}')`;
@@ -801,6 +822,9 @@ export class CommandPolicyEngine {
     try {
       const content = fs.readFileSync(resolvedPath, 'utf8');
       const lines = content.split('\n').filter((l) => l.trim().length > 0);
+      // The file is an append-only audit log: the latest matching decision wins,
+      // so a later reject/deny revokes an earlier approve (and vice versa).
+      let latestDecision: 'approve' | 'reject' | 'deny' | undefined;
       for (const line of lines) {
         try {
           const parsed: unknown = JSON.parse(line);
@@ -818,21 +842,17 @@ export class CommandPolicyEngine {
             continue; // Skip malformed lines
           }
 
-          if (record.decision === 'approve') {
-            const commandMatches = record.command.trim() === commandString.trim();
-            if (approvalId) {
-              if (record.approvalId === approvalId && commandMatches) {
-                return true;
-              }
-            } else if (commandMatches) {
-              return true;
-            }
+          const commandMatches = record.command.trim() === commandString.trim();
+          const idMatches = approvalId ? record.approvalId === approvalId : true;
+          if (commandMatches && idMatches) {
+            latestDecision = record.decision;
           }
         } catch {
           // Skip corrupted line and continue evaluating
           continue;
         }
       }
+      return latestDecision === 'approve';
     } catch {
       return false;
     }

@@ -20,7 +20,7 @@
  * 12. Wilson is null with zero events
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -60,6 +60,33 @@ describe('VerificationEventStore — unit', () => {
   it('1. No events → getSummary() returns null', () => {
     const summary = store.getSummary('rec_nonexistent', 'test-repo');
     expect(summary).toBeNull();
+  });
+
+  it('does not truncate an existing event log when the file appears during construction', () => {
+    const existing = makeEvent({}, 1);
+    fs.writeFileSync(eventsPath, JSON.stringify(existing) + '\n', 'utf8');
+
+    // Another process created and wrote the log after this constructor's
+    // existence check had already observed it as absent.
+    const originalExistsSync = fs.existsSync;
+    let firstCheck = true;
+    const spy = vi.spyOn(fs, 'existsSync').mockImplementation((target) => {
+      if (String(target) === eventsPath && firstCheck) {
+        firstCheck = false;
+        return false;
+      }
+      return originalExistsSync(target);
+    });
+
+    try {
+      new VerificationEventStore(eventsPath);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const lines = fs.readFileSync(eventsPath, 'utf8').trim().split('\n');
+    expect(lines).toHaveLength(1);
+    expect((JSON.parse(lines[0]!) as VerificationEvent).eventId).toBe('evt-1');
   });
 
   // ---- Test 12 (early) -------------------------------------------------------
