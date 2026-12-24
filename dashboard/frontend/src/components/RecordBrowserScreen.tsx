@@ -251,7 +251,7 @@ export function RecordBrowserScreen({
           <EmptyState
             icon={<Database size={20} strokeWidth={1.5} />}
             title="No memory records yet"
-            description="Records are created when an agent calls record_failure_success through the CoMemor MCP server after fixing a failing command."
+            description="Records are created when an agent calls record_failure through the CoMemor MCP server after fixing a failing command."
           />
         ) : rows.length === 0 ? (
           <EmptyState

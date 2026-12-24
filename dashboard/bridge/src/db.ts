@@ -93,6 +93,38 @@ function calculateWilsonScoreLowerBound(successes: number, total: number, z = 1.
 
 const RECOGNIZED_RISK_LEVELS = new Set(['low', 'medium', 'high']);
 
+/** Best-effort redaction for free-text operator notes before appending to approvals-resolved.jsonl. */
+function redactOperatorNotes(text: string): string {
+  return text
+    .replace(
+      /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]+PRIVATE KEY-----|$)/g,
+      '[REDACTED_PRIVATE_KEY]',
+    )
+    .replace(
+      /(?:gh[pousr]_[A-Za-z0-9_]{10,255}|github_pat_[A-Za-z0-9_]{22,255})/g,
+      '[REDACTED_GITHUB_TOKEN]',
+    )
+    .replace(/sk-ant-api03-[A-Za-z0-9_-]{20,}/g, '[REDACTED_API_KEY]')
+    .replace(/sk-[A-Za-z0-9_-]{20,}/g, '[REDACTED_API_KEY]')
+    .replace(
+      /(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}/g,
+      '[REDACTED_AWS_KEY]',
+    )
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, '[REDACTED_SLACK_TOKEN]')
+    .replace(/\bhf_[A-Za-z0-9]{34,}\b/g, '[REDACTED_HF_TOKEN]')
+    .replace(/\bAIza[0-9A-Za-z-_]{35}\b/g, '[REDACTED_GOOGLE_KEY]')
+    .replace(
+      /((?:Proxy-)?Authorization:\s*(?:Bearer|Basic|Token|ApiKey)\s+)[^\s'",}\r\n]+/gi,
+      '$1[REDACTED_AUTH_HEADER]',
+    )
+    .replace(/((?:Proxy-)?Authorization:\s*Digest\s+)[^\r\n]+/gi, '$1[REDACTED_AUTH_HEADER]')
+    .replace(
+      /((?:[a-zA-Z][a-zA-Z0-9+.-]*):\/\/)[^\s:@/'"]+:[^\s/'"]+(@[^\s/'":]+)/g,
+      '$1[REDACTED_CREDENTIALS]$2',
+    )
+    .replace(/ey[A-Za-z0-9-_=]+\.ey[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]*/g, '[REDACTED_JWT]');
+}
+
 function normalizePendingRisk(rawRisk: unknown): { level: string; reasons: string[] } {
   if (typeof rawRisk === 'string') {
     const normalized = rawRisk.trim().toLowerCase();
@@ -541,7 +573,7 @@ export class BridgeStorage {
       approvalId,
       command: pending.requestedCommand,
       decision,
-      operatorNotes: (operatorNotes ?? '').slice(0, 2000),
+      operatorNotes: redactOperatorNotes((operatorNotes ?? '').slice(0, 2000)),
       resolvedAt: new Date().toISOString(),
     };
 

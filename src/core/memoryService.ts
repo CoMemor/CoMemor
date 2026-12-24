@@ -662,16 +662,16 @@ export class MemoryService {
   async verifyFix(rawInput: VerifyFixInput): Promise<VerifyFixOutput> {
     const input = VerifyFixZodSchema.parse(rawInput);
 
-    // Redact command before evaluation or logging
-    const redactedCommand = redactSensitiveData(input.command);
-
     this.logger.info(
       { event: 'verify_fix_start', recordId: input.recordId, dryRun: input.dryRun },
       'verify_fix called',
     );
 
+    // Validate the raw command against policy BEFORE redaction so secrets
+    // cannot mask shell metacharacters or substitutions inside quoted values.
+    // CommandPolicyEngine redacts outputs and queued audit entries.
     if (!input.dryRun && !input.allowApprovalQueue) {
-      const evaluated = await this.commandPolicy.verifyFix(redactedCommand, true, input.recordId);
+      const evaluated = await this.commandPolicy.verifyFix(input.command, true, input.recordId);
       if (evaluated.status === 'dry_run_allowed') {
         return {
           ...evaluated,
@@ -682,12 +682,8 @@ export class MemoryService {
       return evaluated;
     }
 
-    // Delegate to commandPolicy.verifyFix with redacted command
-    const result = await this.commandPolicy.verifyFix(
-      redactedCommand,
-      input.dryRun,
-      input.recordId,
-    );
+    // Delegate to commandPolicy.verifyFix with raw command (responses/audit entries are redacted)
+    const result = await this.commandPolicy.verifyFix(input.command, input.dryRun, input.recordId);
 
     if (result.status === 'pending_approval') {
       this.logger.info(

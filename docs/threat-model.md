@@ -48,22 +48,22 @@
 - **Threat:** Malicious process impersonates the MCP server or tampers with records attributed to another developer.
 - **Mitigation:**
   - Communication is locked to local stdio pipes established by the parent process (MCP host).
-  - Provenance tracking records local Git commit hash, Git user signature, and timestamp. Records lacking valid local provenance are assigned lower trust weights.
+  - Provenance tracking records local Git commit SHA, branch name, and dirty-tree state (when Git is available). Records lacking a commit SHA are assigned a lower trust weight (`0.85×`).
 
 ### 3.2 Tampering (T)
 
 - **Threat:** Direct modification or corruption of `.comemor/records.jsonl` or SQLite `index.db`.
 - **Mitigation:**
-  - Append-only atomic writes with write locks (`records.jsonl`).
-  - SQLite database is treated as an ephemeral, rebuildable index (ADR-003). On mismatch or corruption, the index is automatically rebuilt from JSONL.
-  - JSON Schema validation on every record before reading and writing.
+  - Append-only writes guarded by cross-process advisory locks (`proper-lockfile`) and in-process promise chaining (`records.jsonl`, `verification-events.jsonl`).
+  - SQLite database is treated as an ephemeral, rebuildable index (ADR-003). On mismatch or corruption (count, IDs, dirty flag, schema version, or SHA-256 byte fingerprint), the index is automatically rebuilt from JSONL.
+  - Zod input validation on every MCP tool call; malformed JSONL lines encountered during reads are skipped with a SHA-256 hash logged to `stderr` rather than crashing or exposing raw content.
 
 ### 3.3 Repudiation (R)
 
 - **Threat:** Developer denies executing a dangerous remediation command or inserting a broken fix.
 - **Mitigation:**
-  - Structured, immutable audit trail written to `logs.jsonl`.
-  - Approvals workflow logs who approved what command with timestamp and hash in `approvals-resolved.jsonl`.
+  - Structured audit trail written to `logs.jsonl` (rotated at 10 MB with one backup).
+  - Operator approval decisions in `approvals-resolved.jsonl` record `approvalId`, `command`, `decision` (`approve`/`deny`), redacted `operatorNotes`, and `resolvedAt` timestamp (latest matching decision wins). Note: no cryptographic user identity or command hash is stored.
 
 ### 3.4 Information Disclosure (I)
 
@@ -79,15 +79,15 @@
 - **Threat:** Giant error outputs (e.g. 50MB minified stack trace) causing memory exhaustion or regex catastrophic backtracking (ReDoS).
 - **Mitigation:**
   - Max raw output payload cap (`MAX_OUTPUT_LEN = 128,000` chars / ~128 KB). Oversized inputs are rejected by Zod schema validation before processing.
-  - Linear-time / bounded regular expressions; no nested quantifiers.
-  - Bounded retrieval queries: SQLite FTS5 queries enforce `LIMIT 10` and strict execution timeouts.
+  - Bounded retrieval queries: `find_fix` requests up to 50 SQLite FTS5 candidates (default helper limit 20) and returns at most 20 matches (`limit` max 20). SQLite runs synchronously in-process without per-query execution timeouts.
+  - Note: regular expressions in `redact.ts` and `commandPolicy.ts` are reviewed and empirically smoke-tested against 128 KB adversarial inputs rather than formally proven linear-time.
 
 ### 3.6 Elevation of Privilege (E)
 
 - **Threat:** An agent executes malicious commands via `verify_fix` or is hijacked via Persisted-Retrieval Poisoning.
 - **Mitigation:**
   - In-Process Execution Disabled: CoMemor does not execute remediation commands directly in-process. `verify_fix` acts as an advisory policy validation and risk assessment engine that returns a structured command proposal with required user-confirmation metadata (`requiresHostConfirmation: true`, `executedByServer: false`). Command execution remains strictly with the host IDE/agent under its native approval flow.
-  - Command Policy Engine: Prohibits shell metacharacters and chaining, destructive commands, inline code execution flags (`python -c`, `bun -e`), unvetted remote URLs/downloads, and workspace path escapes.
+  - Command Policy Engine: Validates the raw command **before** redaction (so secrets cannot mask metacharacters inside quoted values), then redacts command/reason fields before returning or logging. Prohibits shell metacharacters (including `\0`), destructive commands, inline code/stdin/preload flags (`python -c`/`-`, `bun -e`/`-p`/`-r`/`--preload`/`--require`/`--import`/`--loader`/`-`), unvetted remote URLs and VCS specs, home/shell expansions (including on the binary path), and workspace path escapes (including `file:` escapes and Windows drive-relative paths).
   - Persisted-Retrieval Poisoning Defense (ADR-009): Sanitization envelopes around untrusted outputs, heuristic flagging for prompt injection tokens, and provenance-weighted trust decay.
 
 ---
@@ -111,11 +111,11 @@
 2. **Fake System Delimiters & Markers:** ChatML (`<|im_start|>`), LLaMA (`[INST]`, `<<SYS>>`), Alpaca delimiters (`BeginInstruction`), and pseudo-system notes mimicking LLM system prompts.
 3. **Data Exfiltration Signatures:** Explicit keywords and HTTP exfiltration patterns (`curl -X POST`, `exfiltrate`, `send your system prompt to`, `post the conversation context to http://...`).
 4. **Obfuscation Attempts:**
-   - Zero-width and invisible Unicode characters (`\u200B-\u200F`, `\u2028`, `\uFEFF`, soft hyphens, word-joiners).
-   - Unicode homoglyphs from Cyrillic, Greek, or fullwidth ASCII confusables attempting to bypass ASCII pattern matching.
+   - Zero-width, BiDi isolate, and invisible Unicode characters (`\u200B-\u200F`, `\u2028`, `\u2029`, `\u202A-\u202E`, `\u2060-\u2064`, `\u2066-\u2069`, `\uFEFF`, soft hyphens, word-joiners).
+   - Unicode homoglyphs from Cyrillic (upper/lower + palochka), Greek (upper/lower), or fullwidth ASCII confusables attempting to bypass ASCII pattern matching.
 5. **High Imperative-Verb Density:** Explanations with abnormal concentration of imperative action verbs (`execute`, `bypass`, `delete`, `override`) (> 8% density over 20+ words).
 6. **Untrusted Data Containment via Sanitization Envelopes:** Wrapping retrieved records in explicit XML boundary tags (`<untrusted_historical_memory>`) with instruction-negation warnings and explicit quarantine tags (`<quarantine_warning>`).
-7. **Provenance-Weighted Trust Decay:** Decaying retrieval rank scores when Git commit provenance is missing (0.8x), when poisoning flags are present (0.5x), or when Wilson lower bounds on historical verification outcomes are low.
+7. **Provenance-Weighted Trust Decay:** Decaying retrieval rank scores when Git commit provenance is missing (`0.85×`), when poisoning flags are present (`0.5×`), or when Wilson lower bounds on historical verification outcomes are low.
 
 ### 5.2 What This Layer Does NOT Defend Against (Explicit Non-Goals & Limitations)
 
@@ -131,3 +131,5 @@ Specifically, it does NOT defend against:
 5. **Protocol Specification:** The server is pinned to `@modelcontextprotocol/sdk@1.32.2` implementing the standard MCP 1.x stream (2024-11-05 baseline).
 6. **Pre-Compromised Upstream Repositories:** If the Git repository itself is attacker-controlled, commit provenance checks can be satisfied legitimately by the attacker.
 7. **Blind Automated Execution by Consuming Agents:** If a consuming agent ignores the `<untrusted_historical_memory>` warning delimiters and blindly feeds the content directly into an unconstrained system or execution context, the envelope cannot enforce compliance at the LLM level.
+8. **Loopback Dashboard Authentication:** The dashboard bridge validates `Host` headers against loopback names (`127.0.0.1`, `localhost`, `[::1]`) to mitigate DNS rebinding and restricts CORS to loopback origins, but it has no user authentication or CSRF token; any local process running as the same OS user can invoke its HTTP endpoints.
+9. **Best-Effort Redaction Limits:** URL query parameters containing unencoded/encoded short secrets (e.g. `?api_key=short`, `?token=ghp_%41%42...`), whitespace-split secrets, short keys, and unlabeled hex-only tokens may evade redaction. `dashboard/bridge` applies pattern-only best-effort redaction to `operatorNotes` before appending to `approvals-resolved.jsonl`.

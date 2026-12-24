@@ -64,7 +64,7 @@ Assesses a proposed remediation command against `CommandPolicyEngine` static pol
 **When to skip:** Never treat `verify_fix` as a sandbox or substitute for host-level approval.
 
 **Input schema:**
-- `command` *(string, required, max 1024)* — proposed remediation command (redacted before evaluation/logging).
+- `command` *(string, required, max 1024)* — proposed remediation command (evaluated raw against static policy so secrets cannot mask metacharacters, then redacted before returning or persisting to audit logs).
 - `recordId` *(string, optional, max 128)* — linked memory record ID.
 - `dryRun` *(boolean, optional, default `true`)* — when `true`, evaluates without queuing an approval entry. When `false`, queues an audit entry in `.comemor/approvals-pending.jsonl` unless `allowApprovalQueue: false`.
 - `allowApprovalQueue` *(boolean, optional, default `true`)* — when `false`, skips writing to `approvals-pending.jsonl` even if `dryRun: false`.

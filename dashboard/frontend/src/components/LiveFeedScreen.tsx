@@ -207,7 +207,7 @@ export function LiveFeedScreen({ events, isStreaming, onClear }: Props): ReactNo
                 hasEvents
                   ? `${String(events.length)} events are buffered. Clear the search or choose another filter.`
                   : isStreaming
-                    ? 'Events appear when an agent calls record_failure_success, find_fix or verify_fix through the MCP server.'
+                    ? 'Events appear when an agent calls record_failure, find_fix, verify_fix, or record_verification_outcome through the MCP server.'
                     : 'The console is trying to reconnect to the bridge event stream. Events recorded meanwhile are replayed on reconnect (last 100).'
               }
             />

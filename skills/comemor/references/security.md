@@ -25,7 +25,7 @@ These constraints govern safe agent usage of CoMemor. They apply even when a rec
 ## 4. Secret Handling & Redaction Limits
 
 - CoMemor runs layered regex + Shannon-entropy redaction before persisting `record_failure` fields, `find_fix` queries, `verify_fix` commands, and `record_verification_outcome` `note` / `evidenceRef` values.
-- **Redaction is best-effort, not an absolute guarantee.** Whitespace-split secrets, URL percent-encoded tokens, short keys, and unlabeled hex-only secrets (maximum theoretical entropy 4.0 bits/char < 4.5 threshold) can slip past automated redaction.
+- **Redaction is best-effort, not an absolute guarantee.** Whitespace-split secrets, URL query parameters and percent-encoded tokens (e.g. `?api_key=...`, `?token=ghp_%41%42...`), short keys, and unlabeled hex-only secrets (maximum theoretical entropy 4.0 bits/char < 4.5 threshold) can slip past automated redaction. Dashboard `operatorNotes` use pattern-only best-effort redaction.
 - Do not intentionally paste `.env` files, private keys, bearer tokens, session cookies, or database passwords into tool calls.
 - Always inspect `.comemor/records.jsonl` and `.comemor/verification-events.jsonl` before committing or sharing them, and keep `.comemor/*.db*`, `logs.jsonl`, `approvals-*.jsonl`, and `dashboard.json` gitignored.
 

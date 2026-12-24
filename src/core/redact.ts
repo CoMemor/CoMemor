@@ -26,21 +26,24 @@ const JWT_REGEX = /ey[A-Za-z0-9-_=]+\.ey[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]*/g;
 const PEM_KEY_REGEX =
   /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]+PRIVATE KEY-----|$)/g;
 
-/** Authorization / Proxy-Authorization headers (Bearer, Basic, Digest) */
-const BEARER_AUTH_REGEX = /Authorization:\s*Bearer\s+[^\s'"]+/gi;
-const BASIC_DIGEST_AUTH_REGEX = /((?:Proxy-)?Authorization:\s*(?:Basic|Digest)\s+)[^\r\n]+/gi;
+/** Authorization / Proxy-Authorization / X-Api-Key headers (Bearer, Basic, Token, ApiKey, Digest) */
+const BEARER_AUTH_REGEX = /Authorization:\s*Bearer\s+[^\s'",}]+/gi;
+const BASIC_TOKEN_AUTH_REGEX =
+  /((?:Proxy-)?Authorization:\s*(?:Basic|Token|ApiKey)\s+)[^\s'",}\r\n]+/gi;
+const DIGEST_AUTH_REGEX = /((?:Proxy-)?Authorization:\s*Digest\s+)[^\r\n]+/gi;
+const X_API_KEY_HEADER_REGEX = /(X-Api-Key:\s*)[^\s'",}\r\n]+/gi;
 
 /**
- * Key-name-aware secret assignments in environment/command contexts (e.g. DB_PASSWORD="secret", API_KEY=abc, DB_SECRET_KEY=xyz).
+ * Key-name-aware secret assignments in environment/command contexts (e.g. DB_PASSWORD="secret", API_KEY=abc, DB_SECRET_KEY=xyz, AWS_SECRET_ACCESS_KEY=xyz).
  * Negative lookahead prevents false-positives on non-secret config keys
  * such as TOKEN_EXPIRY, PASSWORD_MIN_LENGTH, SECRET_FILE, etc.
  */
 const ENV_SECRET_ASSIGNMENT_REGEX =
-  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?:_(?:KEY|VALUE|VAL|HASH|STR|PASS|SECRET|TOKEN|DATA|PROD|DEV|STAGING|V\d+))*(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[^\r\n])*\3|[^\s\r\n]+)/gim;
+  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?:_(?:ACCESS|KEY|VALUE|VAL|HASH|STR|PASS|SECRET|TOKEN|DATA|PROD|DEV|STAGING|V\d+))*(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[^\r\n])*\3|[^\s\r\n]+)/gim;
 
-/** JSON credential fields such as {"password": "secret", "apiKey": "xyz"} */
+/** JSON credential fields such as {"password": "secret", "apiKey": "xyz", "db_password": "secret"} */
 const JSON_SECRET_FIELD_REGEX =
-  /("(?:password|passwd|secret|token|access_?token|refresh_?token|id_?token|api_?key|client_?secret|private_?key|auth_?token)"\s*:\s*")([^"\r\n]+)(")/gi;
+  /("(?:db_?password|aws_?secret_?access_?key|authorization|x-?api-?key|password|passwd|secret_?key|secret|session_?token|bearer_?token|token|access_?token|refresh_?token|id_?token|api_?key|client_?secret|private_?key|auth_?token)"\s*:\s*")((?:\\.|[^"\\\r\n])+)(")/gi;
 
 /** Database and service connection strings with credentials (postgres, mysql, mongodb, redis, etc.) */
 const URI_CREDENTIALS_REGEX =
@@ -82,14 +85,16 @@ export function redactSensitiveData(text: string): string {
   sanitized = sanitized.replace(HF_TOKEN_REGEX, '[REDACTED_HF_TOKEN]');
   sanitized = sanitized.replace(GOOGLE_API_KEY_REGEX, '[REDACTED_GOOGLE_KEY]');
   sanitized = sanitized.replace(BEARER_AUTH_REGEX, 'Authorization: Bearer [REDACTED_BEARER_TOKEN]');
-  sanitized = sanitized.replace(BASIC_DIGEST_AUTH_REGEX, '$1[REDACTED_AUTH_HEADER]');
+  sanitized = sanitized.replace(BASIC_TOKEN_AUTH_REGEX, '$1[REDACTED_AUTH_HEADER]');
+  sanitized = sanitized.replace(DIGEST_AUTH_REGEX, '$1[REDACTED_AUTH_HEADER]');
+  sanitized = sanitized.replace(X_API_KEY_HEADER_REGEX, '$1[REDACTED_API_KEY]');
   sanitized = sanitized.replace(ENV_SECRET_ASSIGNMENT_REGEX, '$1$2[REDACTED_ENV_SECRET]');
   sanitized = sanitized.replace(JSON_SECRET_FIELD_REGEX, '$1[REDACTED_JSON_SECRET]$3');
   sanitized = sanitized.replace(URI_CREDENTIALS_REGEX, '$1[REDACTED_CREDENTIALS]$2');
   sanitized = sanitized.replace(JWT_REGEX, '[REDACTED_JWT]');
 
-  // Tier 2: Shannon entropy analysis on candidate tokens (20 to 128 characters)
-  const tokenRegex = /[A-Za-z0-9+/=_-]{20,128}/g;
+  // Tier 2: Shannon entropy analysis on candidate tokens (>= 20 chars)
+  const tokenRegex = /[A-Za-z0-9+/=_-]{20,}/g;
   sanitized = sanitized.replace(tokenRegex, (token) => {
     // Skip tokens that are already redacted markers or repeated chars
     if (token.startsWith('[REDACTED_')) return token;

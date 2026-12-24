@@ -31,8 +31,8 @@ const LEGACY_MEMORY_DIR_NAME = '.agent-memory';
 
 // Workspace root discovery: prefer .comemor, fall back read-only to legacy .agent-memory
 export function findMemoryDir(explicitDir?: string): string {
-  if (explicitDir && fs.existsSync(explicitDir)) {
-    return path.resolve(explicitDir);
+  if (explicitDir && explicitDir.trim().length > 0) {
+    return path.resolve(explicitDir.trim());
   }
   if (process.env.AGENT_MEMORY_DIR && fs.existsSync(process.env.AGENT_MEMORY_DIR)) {
     return path.resolve(process.env.AGENT_MEMORY_DIR);
@@ -115,13 +115,13 @@ export function buildServer(customMemoryDir?: string) {
     logger: false, // Don't clutter console output
   });
 
-  const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
+  const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
   const LOOPBACK_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
 
-  // Reject unexpected Host headers to mitigate DNS rebinding attacks against loopback bridge.
+  // Reject missing or unexpected Host headers to mitigate DNS rebinding attacks against loopback bridge.
   fastify.addHook('onRequest', async (request, reply) => {
     const hostHeader = request.headers.host;
-    if (hostHeader && !LOOPBACK_HOST_RE.test(hostHeader.trim())) {
+    if (!hostHeader || !LOOPBACK_HOST_RE.test(hostHeader.trim())) {
       return reply.status(403).send({ error: 'Forbidden: invalid Host header' });
     }
   });
@@ -409,10 +409,9 @@ export function buildServer(customMemoryDir?: string) {
     reply.raw.setHeader('Cache-Control', 'no-cache');
     reply.raw.setHeader('Connection', 'keep-alive');
     const reqOrigin = request.headers.origin;
-    reply.raw.setHeader(
-      'Access-Control-Allow-Origin',
-      reqOrigin && LOOPBACK_ORIGIN_RE.test(reqOrigin) ? reqOrigin : 'http://127.0.0.1:4321',
-    );
+    if (reqOrigin && LOOPBACK_ORIGIN_RE.test(reqOrigin)) {
+      reply.raw.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    }
     reply.raw.flushHeaders?.();
 
     const safeWrite = (chunk: string) => {
@@ -531,13 +530,14 @@ if (isMainModule()) {
   const autoPort = process.argv.includes('--auto-port');
   const host = '127.0.0.1'; // HARD CONSTRAINT: 127.0.0.1 only
 
-  const { fastify, storage, memoryDir } = buildServer();
+  const { fastify, storage, tailer, memoryDir } = buildServer();
 
   let closing = false;
   const closeBridge = async () => {
     if (closing) return;
     closing = true;
     try {
+      tailer.close();
       await fastify.close();
       storage.close();
     } catch {

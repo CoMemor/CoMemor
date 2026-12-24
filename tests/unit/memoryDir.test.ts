@@ -146,6 +146,40 @@ describe('Default memory directory (.comemor) and legacy .agent-memory migration
     }
   });
 
+  it('returns .comemor when another process completes the rename concurrently', () => {
+    const legacyDir = path.join(tmpDir, LEGACY_MEMORY_DIR_NAME);
+    const targetDir = path.join(tmpDir, MEMORY_DIR_NAME);
+    fs.mkdirSync(legacyDir, { recursive: true });
+    fs.writeFileSync(path.join(legacyDir, 'records.jsonl'), '{"id":"rec_race"}\n', 'utf8');
+    const originalRename = fs.renameSync;
+    fs.renameSync = (from: fs.PathLike, to: fs.PathLike) => {
+      originalRename(from, to);
+      const err = new Error('ENOENT: no such file or directory') as NodeJS.ErrnoException;
+      err.code = 'ENOENT';
+      throw err;
+    };
+
+    try {
+      const notices: string[] = [];
+      const res = resolveDefaultMemoryDir(tmpDir, {
+        migrate: true,
+        warn: (m) => notices.push(m),
+      });
+      expect(res).toEqual({
+        memoryDir: targetDir,
+        migrated: false,
+        usedLegacyFallback: false,
+      });
+      expect(fs.existsSync(legacyDir)).toBe(false);
+      expect(fs.readFileSync(path.join(targetDir, 'records.jsonl'), 'utf8')).toBe(
+        '{"id":"rec_race"}\n',
+      );
+      expect(notices).toHaveLength(0);
+    } finally {
+      fs.renameSync = originalRename;
+    }
+  });
+
   it('dashboard bridge findMemoryDir prefers .comemor and falls back read-only to .agent-memory', () => {
     const prevCwd = process.cwd();
     const prevEnv = process.env.AGENT_MEMORY_DIR;

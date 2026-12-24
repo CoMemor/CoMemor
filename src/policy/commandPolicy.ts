@@ -49,6 +49,7 @@ const FORBIDDEN_SHELL_PATTERNS = [
   /\$\(/, // Command substitution $(...)
   /`/, // Backticks
   /[\r\n]/, // Newlines
+  /\0/, // NUL byte
 ];
 
 const DESTRUCTIVE_COMMAND_PATTERNS = [
@@ -99,11 +100,44 @@ export interface RiskAssessment {
  *  - cargo build / cargo run: build scripts and proc macros may execute code
  *  - cargo check: may execute build scripts
  */
+const VALUE_TAKING_LEADING_FLAGS = new Set([
+  '--prefix',
+  '--dir',
+  '--cwd',
+  '-C',
+  '--registry',
+  '--config',
+  '--userconfig',
+  '--cache',
+  '--workspace',
+  '-w',
+  '--filter',
+  '-F',
+  '--manifest-path',
+  '--target-dir',
+]);
+
+function findSubcommand(args: string[]): { sub: string | undefined; subIndex: number } {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg || arg === '--') break;
+    if (arg.startsWith('-')) {
+      if (!arg.includes('=') && VALUE_TAKING_LEADING_FLAGS.has(arg)) {
+        i++; // Skip the flag's argument value
+      }
+      continue;
+    }
+    return { sub: arg.toLowerCase(), subIndex: i };
+  }
+  return { sub: undefined, subIndex: -1 };
+}
+
 function assessRisk(binary: string, args: string[]): RiskAssessment {
   const reasons: string[] = [];
   let risk: Risk = 'low';
 
-  const sub = args[0]?.toLowerCase();
+  const { sub, subIndex } = findSubcommand(args);
+  const subArgs = subIndex >= 0 ? args.slice(subIndex + 1) : args;
 
   switch (binary) {
     case 'npx':
@@ -132,10 +166,10 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       } else if (sub === 'run' || sub === 'exec') {
         risk = 'medium';
         reasons.push(
-          `'npm run' executes repository-controlled project scripts defined in package.json. ` +
+          `'npm ${sub}' executes repository-controlled project scripts defined in package.json. ` +
             `The script content is not inspected by this policy engine.`,
         );
-      } else if (sub === 'pkg' && args[1]?.toLowerCase() === 'set') {
+      } else if (sub === 'pkg' && subArgs[0]?.toLowerCase() === 'set') {
         risk = 'medium';
         reasons.push(
           `'npm pkg set' modifies package.json fields including scripts and lifecycle hooks.`,
@@ -157,7 +191,7 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
         );
       } else if (sub === 'run' || sub === 'exec') {
         risk = 'medium';
-        reasons.push(`'pnpm run' executes repository-controlled project scripts.`);
+        reasons.push(`'pnpm ${sub}' executes repository-controlled project scripts.`);
       }
       break;
 
@@ -175,7 +209,7 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
         );
       } else if (sub === 'run' || sub === 'exec') {
         risk = 'medium';
-        reasons.push(`'yarn run' executes repository-controlled project scripts.`);
+        reasons.push(`'yarn ${sub}' executes repository-controlled project scripts.`);
       }
       break;
 
@@ -193,7 +227,7 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
         );
       } else if (sub === 'run' || sub === 'exec') {
         risk = 'medium';
-        reasons.push(`'bun run' executes repository-controlled project scripts.`);
+        reasons.push(`'bun ${sub}' executes repository-controlled project scripts.`);
       }
       break;
 
@@ -220,7 +254,7 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
           `'go run' compiles and immediately executes Go source files. ` +
             `The compiled program may perform arbitrary operations.`,
         );
-      } else if (sub === 'test' && args.some((a) => a === '-exec' || a.startsWith('-exec='))) {
+      } else if (sub === 'test' && subArgs.some((a) => a === '-exec' || a.startsWith('-exec='))) {
         risk = 'high';
         reasons.push(
           `'go test -exec' invokes an arbitrary executable to run compiled test binaries.`,
@@ -484,7 +518,22 @@ export class CommandPolicyEngine {
       };
     }
 
-    // 3b. Reject path-like binary invocations resolving outside the workspace (e.g. /tmp/evil/npm, \\host\share\npm.exe)
+    // 3b. Reject path-like or shell-expanded binary invocations resolving outside the workspace
+    if (
+      /^~(?:[\\/]|$|[a-zA-Z0-9_.-]+[\\/])/.test(rawBinary) ||
+      /\$[A-Za-z_{]/.test(rawBinary) ||
+      /%[A-Za-z_][A-Za-z0-9_]*%/.test(rawBinary)
+    ) {
+      return {
+        allowed: false,
+        reason: `Workspace escape attempt detected in binary path: '${rawBinary}' (shell or home-directory expansion is prohibited)`,
+        risk: 'high',
+        riskReasons: [
+          `Binary path '${rawBinary}' uses shell variable or home-directory expansion that cannot be verified within workspace root.`,
+        ],
+      };
+    }
+
     if (
       isPathLikeArgument(this.workspaceRoot, rawBinary) &&
       isOutsideWorkspace(this.workspaceRoot, rawBinary)
@@ -545,6 +594,16 @@ export class CommandPolicyEngine {
     }
     if (['node', 'bun', 'bunx'].includes(binary)) {
       for (const arg of optionArgs) {
+        if (arg === '-' && binary !== 'bunx') {
+          return {
+            allowed: false,
+            reason: `Stdin script execution ('-') is prohibited for ${binary}`,
+            risk: 'high',
+            riskReasons: [
+              `'${binary} -' executes arbitrary code read from stdin. Strictly prohibited.`,
+            ],
+          };
+        }
         const isEval =
           arg === '-e' ||
           arg === '--eval' ||
@@ -581,11 +640,19 @@ export class CommandPolicyEngine {
           arg === '-r' ||
           arg === '--preload' ||
           arg.startsWith('--preload=') ||
+          arg === '--require' ||
+          arg.startsWith('--require=') ||
+          arg === '--import' ||
+          arg.startsWith('--import=') ||
+          arg === '--loader' ||
+          arg.startsWith('--loader=') ||
+          arg === '--experimental-loader' ||
+          arg.startsWith('--experimental-loader=') ||
           (!arg.startsWith('--') && /^-[r]/.test(arg));
         if (isPreload) {
           return {
             allowed: false,
-            reason: `Module preload flag (-r/--preload) is prohibited for ${binary}`,
+            reason: `Module preload flag (-r/--preload/--require/--import/--loader) is prohibited for ${binary}`,
             risk: 'high',
             riskReasons: [
               `'${binary} ${arg}' preloads arbitrary code before execution. Strictly prohibited.`,
@@ -595,21 +662,24 @@ export class CommandPolicyEngine {
       }
     }
 
-    // 5. Reject unvetted remote downloads, URLs, and VCS shorthand specs
+    // 5. Reject unvetted remote downloads, URLs, and VCS shorthand specs (including --flag=value)
     for (const arg of args) {
-      if (
-        /^(?:https?|ftp|git|ssh):\/\//i.test(arg) ||
-        arg.includes('://') ||
-        /\b(?:https?|ftp):\/\//i.test(arg) ||
-        /^(?:github|gitlab|bitbucket|gist):/i.test(arg) ||
-        /^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+:[^\s]+/.test(arg)
-      ) {
-        return {
-          allowed: false,
-          reason: `Unvetted remote downloads and URLs are not permitted in fix commands: '${arg}'`,
-          risk: 'high',
-          riskReasons: [`Remote URL in argument '${arg}' may trigger unvetted network download.`],
-        };
+      const urlCandidates = arg.includes('=') ? [arg, arg.slice(arg.indexOf('=') + 1)] : [arg];
+      for (const cand of urlCandidates) {
+        if (
+          /^(?:https?|ftp|git|ssh):\/\//i.test(cand) ||
+          cand.includes('://') ||
+          /\b(?:https?|ftp):\/\//i.test(cand) ||
+          /^(?:github|gitlab|bitbucket|gist):/i.test(cand) ||
+          /^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+:[^\s]+/.test(cand)
+        ) {
+          return {
+            allowed: false,
+            reason: `Unvetted remote downloads and URLs are not permitted in fix commands: '${arg}'`,
+            risk: 'high',
+            riskReasons: [`Remote URL in argument '${arg}' may trigger unvetted network download.`],
+          };
+        }
       }
     }
 
@@ -637,10 +707,13 @@ export class CommandPolicyEngine {
 
         // Also inspect attached short-flag paths such as `-p/etc/passwd` or `-C../out`
         const attachedFlagMatch = !cand.startsWith('--') ? /^-[a-zA-Z](.+)$/.exec(cand) : null;
-        const pathCand =
+        const unwrappedFlag =
           attachedFlagMatch?.[1] && isPathLikeArgument(this.workspaceRoot, attachedFlagMatch[1])
             ? attachedFlagMatch[1]
             : cand;
+
+        // Strip npm/pnpm/yarn `file:` local dependency prefix before checking workspace containment
+        const pathCand = unwrappedFlag.replace(/^file:/i, '');
 
         const isPathLike = isPathLikeArgument(this.workspaceRoot, pathCand);
 
@@ -742,7 +815,7 @@ export class CommandPolicyEngine {
       recordId: recordId ?? null,
       risk: {
         level: risk,
-        reasons: riskReasons,
+        reasons: riskReasons.map((r) => redactSensitiveData(r)),
       },
       reason: 'Requires human operator review before execution by host agent/IDE',
       status: 'pending',
@@ -774,18 +847,23 @@ export class CommandPolicyEngine {
         status: 'dry_run_denied',
         proposedCommand: redactSensitiveData(commandString),
         risk: policy.risk,
-        policyReason: policy.reason ?? 'Command violates safety policy',
+        policyReason: redactSensitiveData(policy.reason ?? 'Command violates safety policy'),
         requiresHostConfirmation: true,
         executedByServer: false,
       };
     }
 
     if (dryRun) {
-      const riskSummary = policy.riskReasons?.join(' ') ?? `Risk level: ${policy.risk}`;
+      const riskSummary = redactSensitiveData(
+        policy.riskReasons?.join(' ') ?? `Risk level: ${policy.risk}`,
+      );
       return {
         status: 'dry_run_allowed',
         proposedCommand: redactSensitiveData(commandString),
-        parsed: policy.parsed,
+        parsed: {
+          binary: policy.parsed.binary,
+          args: policy.parsed.args.map((a) => redactSensitiveData(a)),
+        },
         risk: policy.risk,
         policyReason: `Policy assessment: ${riskSummary} This is a proposal for host-agent review — not proof that execution is safe.`,
         requiresHostConfirmation: true,

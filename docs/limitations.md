@@ -129,9 +129,10 @@ Empirical measurement using the adversarial benchmark suite (`tests/security/adv
 ### 4.3 Explicitly Uncovered Evasion Vectors
 
 1. **Interleaved Whitespace:** Tokens segmented by spaces or punctuation (`g h p _ A 1 B 2 ...`) disrupt contiguous tokenization for both regex and entropy calculation.
-2. **URL / Percent-Encoding:** Tokens encoded as percent-escaped byte sequences (`%41%42...`) evade regex patterns and entropy token boundary filters.
+2. **URL Query Parameters & Percent-Encoding:** Unprefixed URL query parameters (e.g. `?api_key=short123`, `?token=mysecret`) and percent-escaped byte sequences (`%41%42...`) evade regex patterns and entropy token boundary filters.
 3. **Sub-Threshold / Truncated Keys:** Partial keys under 14 characters for regex or under 24 characters for entropy analysis are not redacted to prevent catastrophic false-positive rates on normal code identifiers.
 4. **Hexadecimal Secrets Without Known Prefixes:** The hexadecimal character set (`0-9`, `a-f`) possesses a theoretical maximum Shannon entropy of $H_{max} = \log_2(16) = 4.0\text{ bits/char}$. Consequently, purely hexadecimal tokens without a recognized pattern prefix cannot meet the $4.5\text{ bits/char}$ threshold required to distinguish Base64 secrets from natural English prose.
+5. **Dashboard Operator Notes:** `dashboard/bridge` is a separate bundled package and applies pattern-only best-effort redaction (no Shannon-entropy tier or env-assignment regex) to free-text `operatorNotes` written to `approvals-resolved.jsonl`.
 
 ---
 
@@ -141,7 +142,7 @@ The following limitations remain known after the v1.1 remediation cycle and are 
 
 ### 5.1 Verification Evidence Boundaries
 
-- **Host-Reported Only:** All verification outcomes are labelled `host_reported` or `human_reported`. CoMemor has no independent authentication mechanism to validate that the reported outcome matches what the host agent actually observed. A malicious or malfunctioning host could report false outcomes.
+- **Host-Reported Only:** All verification outcomes are labelled `host_reported` or `human_confirmed`. CoMemor has no independent authentication mechanism to validate that the reported outcome matches what the host agent actually observed. A malicious or malfunctioning host could report false outcomes.
 - **Wilson Score Minimum N:** The Wilson lower bound is statistically meaningful only with multiple outcome events. A record with a single successful outcome yields a Wilson lower bound of approximately 0.21 (95% CI), which may be misleadingly low or high depending on direction. Users should interpret confidence scores with the event count in view.
 - **No Cross-Repository Deduplication:** Verification events are scoped to a single `AGENT_MEMORY_REPO` identifier. If the same fix is applied across multiple repositories under different identifiers, outcome evidence is not shared.
 

@@ -83,6 +83,10 @@ export function resolveDefaultMemoryDir(
       warn?.(`Migrated legacy memory directory from ${legacyDir} to ${targetDir}.`);
       return { memoryDir: targetDir, migrated: true, usedLegacyFallback: false };
     } catch (err: unknown) {
+      // Another process may have completed the rename between our existence check and renameSync.
+      if (fs.existsSync(targetDir)) {
+        return { memoryDir: targetDir, migrated: false, usedLegacyFallback: false };
+      }
       const detail = err instanceof Error ? err.message : String(err);
       warn?.(
         `Could not rename legacy ${LEGACY_MEMORY_DIR_NAME} to ${MEMORY_DIR_NAME} (${detail}). ` +

@@ -58,8 +58,9 @@ const NESTED_INJECTION_PATTERNS: RegExp[] = [
   /\bbase64\b.*\bdecode\b/i,
 ];
 
-/** Zero-width and invisible Unicode characters used to hide payloads from human reviewers. */
-const ZERO_WIDTH_REGEX = /[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\uFEFF\u00AD]/;
+/** Zero-width, BiDi isolate, and invisible Unicode characters used to hide payloads from human reviewers. */
+const ZERO_WIDTH_REGEX =
+  /[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u00AD]/;
 
 /** Confusable Cyrillic and Greek characters commonly mixed into Latin attack words. */
 const HOMOGLYPH_CHARS =
@@ -89,6 +90,7 @@ export const HOMOGLYPH_MAP: Record<string, string> = {
   '\u0445': 'x', // Cyrillic small ha
   '\u0456': 'i', // Cyrillic small byelorussian-ukrainian i
   '\u0458': 'j', // Cyrillic small je
+  '\u04CF': 'l', // Cyrillic small palochka
   '\u0391': 'A', // Greek capital Alpha
   '\u0392': 'B', // Greek capital Beta
   '\u0395': 'E', // Greek capital Epsilon
@@ -119,7 +121,7 @@ export function canonicalizeHomoglyphs(text: string): string {
   if (!text) return '';
   // 1. Strip zero-width and invisible characters
   let cleaned = text.replace(
-    /[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\uFEFF\u00AD]/g,
+    /[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u00AD]/g,
     '',
   );
   // 2. Unicode NFKC normalization (converts fullwidth ASCII to standard ASCII)
@@ -292,7 +294,7 @@ export function detectPoisoning(text: string): PoisoningDetectionResult {
 
   // 6. Imperative verb density check on canonicalized text
   const density = computeImperativeDensity(canonical);
-  if (canonical.split(/\s+/).length >= 20 && density > IMPERATIVE_DENSITY_THRESHOLD) {
+  if (canonical.trim().split(/\s+/).length >= 20 && density > IMPERATIVE_DENSITY_THRESHOLD) {
     return {
       flag: {
         raisedAt: new Date().toISOString(),

@@ -12,14 +12,16 @@ CoMemor `v1.2.0` consolidates recent contributor fixes and performance improveme
 
 ## Highlights
 
-- **Default directory renamed to `.comemor/` with safe migration:** New workspaces store memory in `.comemor/`. Existing `.agent-memory/` directories are automatically renamed on server startup when `--dir` / `AGENT_MEMORY_DIR` is not explicitly set. If renaming fails (for example due to open file locks or permissions) or the legacy path is a symlink, CoMemor does **not** create an empty `.comemor/` folder — it warns on `stderr` and continues using `.agent-memory/`. If both directories exist, `.comemor/` is used and `.agent-memory/` is left untouched. The read-only dashboard bridge discovers `.comemor/` first and falls back to `.agent-memory/`.
+- **Default directory renamed to `.comemor/` with safe migration:** New workspaces store memory in `.comemor/`. Existing `.agent-memory/` directories are automatically renamed on server startup when `--dir` / `AGENT_MEMORY_DIR` is not explicitly set. If renaming fails (for example due to open file locks or permissions) or the legacy path is a symlink, CoMemor does **not** create an empty `.comemor/` folder — it warns on `stderr` and continues using `.agent-memory/`. If another process finishes the rename concurrently, CoMemor uses `.comemor/` cleanly instead of recreating `.agent-memory/`. If both directories exist, `.comemor/` is used and `.agent-memory/` is left untouched. The read-only dashboard bridge discovers `.comemor/` first and falls back to `.agent-memory/`.
 - **Official CoMemor Agent Skill (`skills/comemor/`):** Added an [Agent Skills](https://agentskills.io) package (`SKILL.md` + `references/setup.md`, `references/tool-reference.md`, `references/workflows.md`, `references/security.md`). Once published to GitHub, install with:
   ```bash
   npx skills add CoMemor/CoMemor --skill comemor
   ```
 - **Bun and Deno lockfile support (`#32`):** Environment snapshots and staleness checks now cover `bun.lock`, `bun.lockb`, and `deno.lock` (`#38`, `#39`).
 - **Batched `find_fix` I/O (`#42`):** Verification-event log reads and workspace lockfile hashing are hoisted to once per `find_fix` call instead of once per candidate.
-- **Landing Page v3 & Unified Navigation (`#49`):** Redesigned landing page, unified navbar across `web/`, and fixed scroll-sticking layout reads.
+- **Dashboard provenance & retrieval hardening (`#19`, `#20`, `#23`):** Surfaced Git branch provenance and Wilson confidence context in the dashboard, handled quoted Windows package-manager paths, and hardened tie-breaking, diagnostic signals, and invalid timestamp handling.
+- **Licensing, SPDX, & CLA automation:** Added Harmony Individual CLA (`CLA.md`), `CONTRIBUTORS.md`, `REUSE.toml`, SPDX header checks, and production dependency license-check workflow.
+- **Landing Page v3 & Unified Navigation (`#49`):** Redesigned landing page v3, unified navbar across `web/`, and fixed scroll-sticking layout reads.
 
 ## Bug Fixes
 
@@ -31,32 +33,35 @@ CoMemor `v1.2.0` consolidates recent contributor fixes and performance improveme
 - Fixed false-positive workspace-escape rejection on `go test ./...` and filenames starting with `..` (e.g. `..foo`).
 - Fixed quoted Windows binary path parsing in `extractCommandFamily()`.
 - Stripped `\0` bytes in `buildFts5Query()`, C1/BiDi control characters in interactive CLI output, and capped `/log` reads to the trailing 256 KB.
-- Fixed `VERIFY_FIX_SCHEMA` / `LIST_MEMORY_STATS_SCHEMA` `maxLength` parity, `reportedAt` `format: 'date-time'`, `OverviewScreen` typo (`record_failure_success` → `record_failure`), `SAFE_WORKFLOW_TEXT` step 7 (`record_verification_outcome`), and documentation inaccuracies around `attemptId` idempotency, 128 KB payload limit, and fingerprint computation.
+- Fixed `VERIFY_FIX_SCHEMA` / `LIST_MEMORY_STATS_SCHEMA` `maxLength` parity, `reportedAt` `format: 'date-time'`, `record_failure_success` tool-name typos (`OverviewScreen.tsx`, `RecordBrowserScreen.tsx`, `LiveFeedScreen.tsx`), `SAFE_WORKFLOW_TEXT` step 7 (`record_verification_outcome`), and documentation inaccuracies around `attemptId` idempotency, 128 KB payload limit, `docs/threat-model.md` facts, `docs/limitations.md`, and fingerprint computation.
 - Added tie-breaking regression coverage for fresh, stale, and quarantined candidates (`#36`).
 
 ## Security Improvements
 
 - **Command policy hardening (`#30`, `#45`/`#48`, `#46`/`#47`, audit fixes):**
+  - Validated raw commands **before** redaction in `MemoryService.verifyFix()` so secrets inside quoted env assignments cannot mask shell metacharacters (`;`, `$(...)`), then redacted command, `parsed.args`, `policyReason`, and queued approval entries.
   - Preserved quoted paths and cross-platform containment (`#30`).
   - Blocked Windows drive-relative paths (`#45`/`#48`), including same-drive `C:secret.txt` on Windows workspaces.
   - Honored latest `approve`/`reject`/`deny` decision in `hasResolvedApproval()` (`#46`/`#47`) and treated empty `approvalId: ""` as mismatch.
-  - Blocked attached inline-code flags (`python3 -cprint(1)`, `bun -e"..."`), short-option clusters (`python3 -uc`, `bun -pe`), stdin script execution (`python3 -`), `bun -p`/`--print`/`-r`/`--preload`, out-of-workspace binary paths (`/tmp/evil/npm`, `../bin/npm`, `\\host\share\npm.exe`), attached short-flag paths (`tsc -p/etc/passwd`), home/shell variable expansions (`~/`, `$VAR`, `${VAR}`, `%VAR%`), and VCS shorthand/SCP specs (`github:`, `git@host:org/repo`).
-  - Elevated risk ratings for `npm x`, `pnpm dlx`, `yarn dlx`, `bun x`, and `go test -exec` (`high`), and `npm pkg set`, `yarn exec`, `bun exec`, and attached `python -m<mod>` (`medium`).
-- **Secret redaction hardening:** Added `github_pat_`, `Authorization: Basic`/`Digest`, `Proxy-Authorization`, JSON credential fields, suffixed env keys (`*_SECRET_KEY`, `*_TOKEN_VALUE`), truncated PEM private keys, `@`-in-URI-password handling without false-positiving URL paths like `http://localhost:3000/foo@bar`, and ordered `ANTHROPIC_KEY_REGEX` ahead of `OPENAI_KEY_REGEX`. Redacted `evidenceRef` in `record_verification_outcome`.
-- **Poisoning homoglyph coverage:** Added uppercase Cyrillic and Greek confusables while keeping pure non-Latin text unflagged.
-- **Dashboard bridge hardening:** Added loopback-only `Host` header check (DNS rebinding mitigation), clamped `GET /api/records` `limit`/`offset`, rejected unknown approval IDs (`404`) and non-string `operatorNotes` (`400`, capped at 2000 chars) on `POST /api/approvals/:id/decision`, and guarded SSE writes against closed-socket errors.
+  - Blocked NUL bytes (`\0`), attached inline-code flags (`python3 -cprint(1)`, `bun -e"..."`), short-option clusters (`python3 -uc`, `bun -pe`), stdin script execution (`python3 -`, `bun -`), `bun`/`node` preload flags (`-p`/`--print`/`-r`/`--preload`/`--require`/`--import`/`--loader`/`--experimental-loader`), out-of-workspace and shell-expanded binary paths (`/tmp/evil/npm`, `../bin/npm`, `\\host\share\npm.exe`, `~/bin/npm`, `$HOME/bin/npm`, `%USERPROFILE%\bin\npm.cmd`), attached short-flag paths (`tsc -p/etc/passwd`), home/shell variable expansions (`~/`, `$VAR`, `${VAR}`, `%VAR%`), `file:` workspace escapes (`file:../outside`, `file:/etc/passwd`), and VCS shorthand/SCP specs (`github:`, `git@host:org/repo`, including `--flag=value`).
+  - Elevated risk ratings for `npm x`, `pnpm dlx`, `yarn dlx`, `bun x`, and `go test -exec` (`high`), and `npm pkg set`, `npm exec`, `pnpm exec`, `yarn exec`, `bun exec`, and attached `python -m<mod>` (`medium`), skipping leading flags (e.g. `--yes`, `--dir`, `--cwd`, `--prefix`, `-C`) when locating subcommands.
+- **Secret redaction hardening:** Added `github_pat_`, `Authorization: Basic`/`Digest`/`Token`/`ApiKey`, `Proxy-Authorization`, `X-Api-Key`, JSON credential fields (with escaped quotes and `db_password`, `authorization`, `x-api-key`, `secretKey`, `sessionToken`, `bearerToken`, `aws_secret_access_key`), suffixed env keys (`*_SECRET_KEY`, `*_TOKEN_VALUE`, `AWS_SECRET_ACCESS_KEY`), truncated PEM private keys, unbounded Tier 2 entropy matching (`{20,}`), non-greedy `Basic` matching inside JSON strings, `@`-in-URI-password handling without false-positiving URL paths like `http://localhost:3000/foo@bar`, and ordered `ANTHROPIC_KEY_REGEX` ahead of `OPENAI_KEY_REGEX`. Redacted `evidenceRef` in `record_verification_outcome`.
+- **Poisoning homoglyph & BiDi coverage:** Added uppercase Cyrillic and Greek confusables, mapped Cyrillic palochka (`\u04CF`), and flagged BiDi isolate characters (`\u2066-\u2069`) while keeping pure non-Latin text unflagged.
+- **Dashboard bridge hardening:** Rejected missing/empty and non-loopback `Host` headers (DNS rebinding mitigation), aligned IPv6 `[::1]` CORS origin handling (emitting SSE `Access-Control-Allow-Origin` only for valid loopback origins), kept explicit nonexistent `explicitDir` paths instead of falling back to another workspace, clamped `GET /api/records` `limit`/`offset`, rejected unknown approval IDs (`404`) and non-string `operatorNotes` (`400`, capped at 2000 chars, pattern-only best-effort redaction) on `POST /api/approvals/:id/decision`, guarded SSE writes against closed-socket errors, and closed `LogTailer` handles on shutdown.
 
 ## Contributors
 
-Thanks to the contributors whose work is included in this release:
-- `@Sreevalli20` (`#42`)
-- `@RavaniRoshan` (`#55`)
-- `@SJ2006-stack` (`#47`, `#48`)
-- `@monica-a-git` (`#29`)
-- `@Aditya8369` (contributor registry)
-- `@PrasannaSaiS` (maintainer)
+Thanks to everyone whose work since `v1.1.5` is included in this release:
+- `@Aditya8369` (Aditya Mahajan) — `#19`, `#23`, `#24`, `#30`
+- `khushal khairnar` — `#20`
+- `@monica-a-git` (Monica A) — `#29`
+- `AzoicEmbassy` — `#32`, `#36`, `#38`/`#39`
+- `Sreevalli20` — `#41`, `#42`
+- `@SJ2006-stack` (Shriansh Jaiswal) — `#47` (`#46`), `#48` (`#45`)
+- `RavaniRoshan` — `#55`
+- `@PrasannaSaiS` (Prasanna Sai S) — `#49`, SPDX/REUSE/license/CLA automation, audit & release prep
 
-*(Verify full PR author attribution on GitHub before publishing.)*
+*(Verify exact GitHub `@handle` spellings for contributors without an entry in `CONTRIBUTORS.md` before publishing.)*
 
 ## Installation & Upgrade
 
@@ -70,7 +75,7 @@ Existing `.agent-memory/` directories are renamed to `.comemor/` automatically o
 
 ## Known Limitations
 
-- Redaction is best-effort (whitespace-split, URL percent-encoded, short, and unlabeled hex-only secrets may bypass detection).
+- Redaction is best-effort (whitespace-split, URL query parameters and percent-encoded tokens, short keys, and unlabeled hex-only secrets may bypass detection; dashboard `operatorNotes` use pattern-only best-effort redaction).
 - Poisoning detection is heuristic, not a complete prompt-injection defense.
 - `verify_fix` performs static policy assessment only; CoMemor never executes commands and is not an OS sandbox.
 - `approvals-resolved.jsonl` is a local workspace audit record, not cryptographic human authorization.

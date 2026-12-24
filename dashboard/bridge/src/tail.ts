@@ -32,6 +32,7 @@ export class LogTailer {
   private maxRecent = 100;
   private currentSize = 0;
   private watcher: fs.FSWatcher | null = null;
+  private checkInterval: ReturnType<typeof setInterval> | null = null;
 
   constructor(logFilePath: string) {
     this.logFilePath = logFilePath;
@@ -44,14 +45,17 @@ export class LogTailer {
       this.watch();
     } else {
       // Check periodically for log file creation
-      const checkInterval = setInterval(() => {
+      this.checkInterval = setInterval(() => {
         if (fs.existsSync(this.logFilePath)) {
-          clearInterval(checkInterval);
+          if (this.checkInterval) {
+            clearInterval(this.checkInterval);
+            this.checkInterval = null;
+          }
           this.readInitial();
           this.watch();
         }
       }, 1000);
-      checkInterval.unref?.();
+      this.checkInterval.unref?.();
     }
   }
 
@@ -143,6 +147,10 @@ export class LogTailer {
   }
 
   close() {
+    if (this.checkInterval) {
+      clearInterval(this.checkInterval);
+      this.checkInterval = null;
+    }
     if (this.watcher) {
       this.watcher.close();
       this.watcher = null;

@@ -131,6 +131,7 @@ export class VerificationEventStore {
         if (prior) {
           if (
             prior.recordId === event.recordId &&
+            prior.repositoryId === event.repositoryId &&
             prior.outcome === event.outcome &&
             prior.method === event.method
           ) {
