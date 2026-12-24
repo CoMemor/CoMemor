@@ -14,13 +14,13 @@ This document tracks the Software Bill of Materials (SBOM), runtime dependency p
 2. **`agent-memory-dashboard-bridge` (`v1.2.0`)** — Read-only Fastify bridge on `127.0.0.1:4321` (bundled into `dashboard/bridge/dist/bundle.cjs`)
 3. **`agent-memory-dashboard-frontend` (`v1.2.0`)** — Pre-built React + Vite Memory Console (`dashboard/frontend/dist/`)
 
-Production dependency audits (`npm audit --omit=dev`) currently report:
+Production dependency audits (`npm audit --omit=dev`) report **0 known vulnerabilities** across all three packages (`comemor`, `dashboard/bridge`, and `dashboard/frontend`):
 
-- **`comemor` (root):** 1 **low** advisory (`hono <4.13.26`, `GHSA-fchq-xxfc-3c5m`, AWS Lambda adapter unused by CoMemor's stdio server; transitive via `@modelcontextprotocol/sdk`).
-- **`dashboard/bridge`:** 1 **moderate** advisory (`semver 7.0.0 - 7.8.5`, `GHSA-rfgr-cjwv-66j6`, ReDoS in range parsing; transitive via `fastify`).
-- **`dashboard/frontend`:** **0** known vulnerabilities.
+- **`comemor` (root):** Updated transitive `hono` (`4.13.17` → `4.13.28`) to resolve `GHSA-fchq-xxfc-3c5m` (low). **0** production vulnerabilities.
+- **`dashboard/bridge`:** Updated transitive `semver` (`7.8.5` → `7.8.6`) to resolve `GHSA-rfgr-cjwv-66j6` (moderate). **0** vulnerabilities total.
+- **`dashboard/frontend`:** **0** production vulnerabilities.
 
-Dependency lockfiles were left unchanged during the v1.2.0 release-preparation audit pending maintainer review of transitive updates. (Dev-only advisories in root `vitest@3.2.7` / `tinypool` are not shipped in the published package.)
+Production license verification (`node scripts/check-licenses.mjs`) passes across all three packages (`111` root, `72` bridge, `53` frontend). Dev-only advisories in root `vitest@3.2.7` / `tinypool` (`6` moderate, `2` critical) are excluded from the published npm package and tracked for a separate PR (`vitest@5.x` breaking upgrade).
 
 ---
 

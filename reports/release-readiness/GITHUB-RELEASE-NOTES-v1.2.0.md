@@ -48,6 +48,7 @@ CoMemor `v1.2.0` consolidates recent contributor fixes and performance improveme
 - **Secret redaction hardening:** Added `github_pat_`, `Authorization: Basic`/`Digest`/`Token`/`ApiKey`, `Proxy-Authorization`, `X-Api-Key`, JSON credential fields (with escaped quotes and `db_password`, `authorization`, `x-api-key`, `secretKey`, `sessionToken`, `bearerToken`, `aws_secret_access_key`), escaped quotes inside quoted env secret assignments, suffixed env keys (`*_SECRET_KEY`, `*_TOKEN_VALUE`, `AWS_SECRET_ACCESS_KEY`), truncated PEM private keys, unbounded Tier 2 entropy matching (`{20,}`), non-greedy `Basic` matching inside JSON strings, `@`-in-URI-password handling without false-positiving URL paths like `http://localhost:3000/foo@bar`, and ordered `ANTHROPIC_KEY_REGEX` ahead of `OPENAI_KEY_REGEX`. Redacted `evidenceRef` in `record_verification_outcome`.
 - **Poisoning homoglyph & BiDi coverage:** Added uppercase Cyrillic and Greek confusables, mapped Cyrillic palochka (`\u04CF`), and flagged BiDi isolate characters (`\u2066-\u2069`) while keeping pure non-Latin text unflagged.
 - **Dashboard bridge hardening:** Rejected missing/empty and non-loopback `Host` headers (DNS rebinding mitigation), aligned IPv6 `[::1]` CORS origin handling (emitting SSE `Access-Control-Allow-Origin` only for valid loopback origins), kept explicit nonexistent `explicitDir`, `AGENT_MEMORY_DIR`, `--dir <path>`, and `--dir=<path>` paths instead of falling back to another workspace, clamped `GET /api/records` `limit`/`offset`, rejected unknown approval IDs (`404`) and non-string `operatorNotes` (`400`, capped at 2000 chars, pattern-only best-effort redaction) on `POST /api/approvals/:id/decision`, guarded SSE writes against closed-socket errors, and closed `LogTailer` handles on shutdown.
+- **Production dependency updates:** Updated transitive `hono` (`4.13.17` → `4.13.28`, `GHSA-fchq-xxfc-3c5m`) and `dashboard/bridge` `semver` (`7.8.5` → `7.8.6`, `GHSA-rfgr-cjwv-66j6`), resulting in **0 production vulnerabilities** (`npm audit --omit=dev`) across root, `dashboard/bridge`, and `dashboard/frontend`.
 
 ## Contributors
 
@@ -55,13 +56,13 @@ Thanks to everyone whose work since `v1.1.5` is included in this release:
 - `@Aditya8369` (Aditya Mahajan) — `#19`, `#23`, `#24`, `#30`
 - `@Sketchh111` (khushal khairnar) — `#20`
 - `@monica-a-git` (Monica A) — `#29`
-- `AzoicEmbassy` — `#32`, `#36`, `#38`/`#39`
+- `@AzoicEmbassy` — `#32`, `#36`, `#38`/`#39`
 - `@Sreevalli20` (Sreevalli20) — `#41`, `#42`
 - `@SJ2006-stack` (Shriansh Jaiswal) — `#47` (`#46`), `#48` (`#45`)
 - `@RavaniRoshan` (RavaniRoshan) — `#55`
 - `@PrasannaSaiS` (Prasanna Sai S) — `#49`, SPDX/REUSE/license/CLA automation, audit & release prep
 
-*(Verify exact GitHub `@handle` for `AzoicEmbassy` before publishing; all other handles were confirmed from `CONTRIBUTORS.md` or GitHub noreply commit emails in `git log v1.1.5..origin/main`.)*
+*(All GitHub `@handles` were verified from `CONTRIBUTORS.md`, GitHub noreply commit emails in `git log v1.1.5..origin/main`, or CLA signature commit `a022d5b`.)*
 
 ## Installation & Upgrade
 
@@ -79,4 +80,4 @@ Existing `.agent-memory/` directories are renamed to `.comemor/` automatically o
 - Poisoning detection is heuristic, not a complete prompt-injection defense.
 - `verify_fix` performs static policy assessment only; CoMemor never executes commands and is not an OS sandbox.
 - `approvals-resolved.jsonl` is a local workspace audit record, not cryptographic human authorization.
-- Transitive advisories remain open in lockfiles pending deliberate maintainer review: `hono` (`GHSA-fchq-xxfc-3c5m`, low, unused AWS Lambda adapter in root transitive graph), `semver` (`GHSA-rfgr-cjwv-66j6`, moderate, in `dashboard/bridge` via `fastify`), and dev-only `vitest@3.2.7` / `tinypool` advisories.
+- Root dev-only advisories remain in `vitest@3.2.7` / `tinypool` (not shipped in the published npm package; tracked for a separate `vitest@5.x` upgrade PR). Production `npm audit --omit=dev` reports **0 vulnerabilities** across all three packages.
