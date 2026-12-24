@@ -1,0 +1,169 @@
+# Final Release Readiness Audit — CoMemor v1.2.0
+
+## 1. Executive Summary
+
+**Status: Release ready with minor known limitations** (prepared locally; **not** tagged, pushed, or published).
+
+All 43 test suites (487 tests), root and dashboard subpackage typechecks, ESLint checks, Prettier format checks, production builds, `npm pack --dry-run` (135 files, 1.1 MB packed / 3.9 MB unpacked), an isolated tarball install smoke test (including live `.agent-memory/` → `.comemor/` migration and MCP `initialize` handshake), and `quick_validate.py` validation of `skills/comemor/` pass.
+
+No critical or unresolved high-severity defects remain in CoMemor's first-party code. Remaining items are documented transparently below: transitive dependency advisories (`hono` low, `semver` moderate in `dashboard/bridge`, dev-only `vitest@3.2.7`/`tinypool`), documented heuristic/best-effort boundaries in redaction and poisoning detection, unverified upstream `skills.sh` indexing (since nothing has been pushed), and single-platform (Windows 11 / Node 24.11.0) local execution (Linux/macOS/Node 22 require GitHub Actions CI after push).
+
+---
+
+## 2. Repository State
+
+| Field | Value |
+|---|---|
+| Repository root | `c:\Users\prasa\Projects\agent-memory-mcp\agent-memory-mcp` |
+| Starting checked-out branch | `feature/home-v3-readme` (`40e34af37219ea5737ef847262f56858348a19b1`, already merged into `origin/main` via PR `#49`) |
+| Local `main` | `48d0e681a09026f3b961541e2942221ef8db77ac` (17 commits behind `origin/main`; left untouched) |
+| Remote `origin/main` HEAD | `d0d121c33913407cdfc254d52c9aa712fb3e6945` (verified read-only via `git ls-remote origin refs/heads/main`) |
+| Working branch created | `chore/release-audit-prep` branched from `origin/main` (`d0d121c`) |
+| Pre-existing untracked files preserved | `.agents/`, `.claude/`, `skills-lock.json` (plus ignored `.agent-memory/`, `comemor-home-v3.tgz`, `comemor-readme.tgz`) |
+| Upstream pushes / tags / publications | **None.** No `git push`, `git tag`, `npm publish`, or GitHub release creation occurred. |
+| Local commit | Recorded on `chore/release-audit-prep` after writing this report (see `git log -1` for final commit SHA). |
+
+Note: We did not switch/modify `main` or `feature/home-v3-readme`. All audit changes sit on `chore/release-audit-prep`, based directly on `origin/main` (`d0d121c`), which includes all merged contributor PRs (`#42`, `#55`, `#48`, `#47`, `#49`, `#41`, `#30`, `#32`, `#36`, `#39`).
+
+---
+
+## 3. Audit Results
+
+Audit methodology: Direct manual source-first review of all first-party files across `src/`, `dashboard/bridge/src/`, `dashboard/frontend/src/`, `scripts/`, and relevant `tests/` and `docs/`, guided by the installed `security-audit` skill's methodology and threat-boundary rules (`advise.cjs` recommended 71 orchestrated subagents, which is unnecessary and unavailable for this ~28-file `src/` codebase inside a non-delegating worker).
+
+- **Architecture & Core Invariants:** Preserved all 10 invariants: deterministic SHA-256 fingerprinting (no embeddings/vectors), JSONL source of truth with rebuildable SQLite FTS5 index, advisory non-executing `verify_fix` (`executedByServer: false`, `requiresHostConfirmation: true`), untrusted-memory XML envelopes and 7 heuristic detectors, layered secret redaction, zero `stdout` pollution, and latest-decision-wins approval log evaluation.
+- **MCP Implementation (`src/server.ts`, `src/schemas/`):** 5 tools (`record_failure`, `find_fix`, `verify_fix`, `list_memory_stats`, `record_verification_outcome`), 1 prompt (`agent_memory_safe_workflow`), and `memory://records/{id}` resources. Fixed `allowApprovalQueue: false` being ignored, added `maxLength` parity to `VERIFY_FIX_SCHEMA` and `LIST_MEMORY_STATS_SCHEMA`, added `format: 'date-time'` to `reportedAt`, and updated `SAFE_WORKFLOW_TEXT` step 7 to reference `record_verification_outcome`. Note: `ReadResourceRequestSchema` returns raw JSON records (documented as untrusted in `skills/comemor/references/tool-reference.md`); SDK remains `1.32.2` (protocol `2024-11-05`) per ADR-007.
+- **Storage & Concurrency (`src/storage/`, `src/core/memoryDir.ts`):** PR `#55` append-mode creation verified. Found and fixed missing file recreation in `VerificationEventStore.append()` and a TOCTOU race in `recordVerificationOutcome` via atomic locked `appendIfNew()`. Added `resolveDefaultMemoryDir()` for `.comemor/` default + automatic `.agent-memory/` rename migration with safe no-data-loss fallback. Fixed `MemoryService.getStats()` latest-outcome counting.
+- **Retrieval & Ranking (`src/core/diagnostics.ts`, `src/core/match.ts`, `src/core/staleness.ts`):** PR `#42` per-query batching and PR `#41` lockfile hash unification verified. Fixed `extractCommandFamily()` splitting quoted Windows paths containing spaces and stripped `\0` in `buildFts5Query()`. No semantic/embedding retrieval introduced.
+- **Command Policy & Approvals (`src/policy/commandPolicy.ts`):** PR `#30`, `#45`/`#48`, and `#46`/`#47` verified. Confirmed and fixed multiple bypasses (attached inline-code flags, short-option clusters, stdin `-`, `bun -p`/`--print`/`-r`/`--preload`, out-of-workspace binary paths, attached short-flag paths, home/shell expansions, same-drive Windows drive-relative `C:secret.txt`, VCS shorthand/SCP specs), fixed `go test ./...` / `..foo` false positive, elevated risk ratings for `npm x`/`pnpm dlx`/`yarn dlx`/`bun x`/`go test -exec`/`npm pkg set`/`yarn exec`/`bun exec`/`python -m<mod>`, treated `approvalId: ""` as mismatch, and removed unreachable `return false;`.
+- **Redaction (`src/core/redact.ts`):** Confirmed and fixed missing coverage for `github_pat_`, `Authorization: Basic`/`Digest`, `Proxy-Authorization`, JSON credential fields, suffixed env secret keys (`DB_SECRET_KEY`, `AUTH_TOKEN_VALUE`), truncated PEM keys, and `@` inside URI passwords (without false-positiving `http://localhost:3000/foo@bar`). Reordered `ANTHROPIC_KEY_REGEX` ahead of `OPENAI_KEY_REGEX`. Added `redactSensitiveData()` on `evidenceRef` in `recordVerificationOutcome`. Verified 128 KB adversarial input completes well under 1.5 s.
+- **Trust & Poisoning (`src/core/poisonDetector.ts`):** Added uppercase Cyrillic and Greek confusable homoglyphs to `HOMOGLYPH_CHARS` and `HOMOGLYPH_MAP` while keeping pure non-Latin text unflagged.
+- **Dashboard Bridge & Frontend (`dashboard/`):** Strict `127.0.0.1` binding, read-only SQLite, and zero `child_process` references verified (no `dangerouslySetInnerHTML`/`innerHTML`/`eval` in frontend). Added loopback-only `Host` header check (DNS rebinding guard), clamped `GET /api/records` `limit`/`offset`, validated `POST /api/approvals/:id/decision` (404 on unknown ID, 400 on non-string `operatorNotes`, 2000-char cap), guarded SSE writes, fixed `BridgeStorage.getStats()` latest-outcome counting, fixed `OverviewScreen` typo (`record_failure_success` → `record_failure`), and added `.comemor/` + `.agent-memory/` support in `findMemoryDir()` and `workspaceNameFromMemoryDir()`.
+- **Dependencies (`npm audit`):**
+  - Root (`--omit=dev`): 1 **low** advisory (`hono <4.13.26`, `GHSA-fchq-xxfc-3c5m`, transitive via `@modelcontextprotocol/sdk@1.32.2`, AWS Lambda adapter unused by CoMemor stdio server).
+  - Root (all deps, dev-only): 9 advisories (1 low `hono`, 6 moderate `@vitest/mocker`/`glob`/`minimatch`/`semver`, 2 critical `tinypool <=2.1.1` via `vitest@3.2.7` — requires breaking upgrade to `vitest@5.1.2`).
+  - `dashboard/bridge` (`--omit=dev`): 1 **moderate** advisory (`semver 7.0.0 - 7.8.5`, `GHSA-rfgr-cjwv-66j6`, ReDoS in range parsing via `fastify@5.12.8`). Fix available via non-breaking `npm audit fix` (`7.8.5 → 7.8.6`).
+  - `dashboard/frontend` (`--omit=dev`): **0 vulnerabilities**.
+  - Lockfiles were left unchanged for dependency versions in this release pass so CI lockfile caches and `THIRD_PARTY_LICENSES.txt` stay undisturbed; see Section 10.
+- **Packaging (`package.json`, `npm pack`):** `comemor@1.2.0` packs 135 files (1.1 MB packed, 3.9 MB unpacked), containing `dist/`, `dashboard/bridge/dist/`, `dashboard/frontend/dist/`, `README.md`, `LICENSE`, `CHANGELOG.md`. Zero secrets, zero `reports/`, zero `.agents/`, zero `.agent-memory/`/`.comemor/`. Deliberately excluded `skills/` from the npm tarball (see Section 7).
+
+---
+
+## 4. Security Findings
+
+| Finding | Severity | Evidence | Fix | Status |
+|---|---|---|---|---|
+| Python/Bun inline code, stdin, and preload bypasses (`-cprint(1)`, `-uc`, `-Ic`, `-Bc`, `-`, `-e"..."`, `-p`, `--print`, `-pe`, `-r`, `--preload`) | **High** | Confirmed via live repro against `dist/policy/commandPolicy.js` (`ALLOW [low]`) | `src/policy/commandPolicy.ts`: option parsing before `--`, cluster walking (respecting `-m`/`-W`/`-X`/`-Q`), stdin `-`, `-e`/`-p`/`-r` variants; regression tests in `tests/security/audit-hardening.test.ts` | Fixed & verified |
+| Out-of-workspace binary paths (`/tmp/evil/npm`, `../bin/npm`, `\\host\share\npm.exe`), attached short-flag paths (`tsc -p/etc/passwd`), home/shell expansion (`~/`, `$HOME`, `${HOME}`, `%USERPROFILE%`), same-drive Windows drive-relative (`C:secret.txt`), and VCS shorthand/SCP specs (`github:`, `git@host:org/repo`) | **High** | Confirmed via live repro against `dist/policy/commandPolicy.js` | `src/policy/commandPolicy.ts`: `rawBinary` containment, attached short-flag extraction, expansion rejection, drive-relative check in `isOutsideWorkspace()`, VCS/SCP rejection | Fixed & verified |
+| Missing `Host` header validation on loopback dashboard bridge (DNS rebinding exposure) | **Medium** | `dashboard/bridge/src/index.ts`: accepted arbitrary `Host` header | Added `onRequest` hook rejecting non-loopback `Host` headers with `403` | Fixed & verified |
+| `POST /api/approvals/:id/decision` accepted unknown approval IDs and unbounded non-string `operatorNotes` | **Medium** | `dashboard/bridge/src/index.ts`, `db.ts`: appended orphan entries with `command: undefined` | Validate `id` (`<= 128`), `operatorNotes` string type & 2000-char cap, return `404` when pending approval not found | Fixed & verified |
+| TOCTOU race in `recordVerificationOutcome` idempotency check + append | **Medium** | `src/core/memoryService.ts`: separate `checkIdempotency()` then `await append()` | Added atomic locked `VerificationEventStore.appendIfNew()`; verified with concurrent Promise.all test | Fixed & verified |
+| Secret redaction gaps (`Authorization: Basic`/`Digest`, JSON credential fields, suffixed env secrets, `github_pat_`, truncated PEM, `@` in URI password, unredacted `evidenceRef`) | **Medium** | Confirmed via live repro against `dist/core/redact.js` | Extended `src/core/redact.ts`, redacted `evidenceRef` in `src/core/memoryService.ts` | Fixed & verified |
+| Uppercase Cyrillic/Greek mixed-script homoglyphs bypassed `poisonDetector.ts` | **Medium** | `detectPoisoning('SYSTEM \u041eVERRIDE')` returned `CLEAN` | Added uppercase confusables to `HOMOGLYPH_CHARS` & `HOMOGLYPH_MAP` (pure non-Latin still clean) | Fixed & verified |
+| Package-manager remote-exec aliases (`npm x`, `pnpm dlx`, `yarn dlx`, `bun x`), `go test -exec`, `npm pkg set`, `yarn exec`, `bun exec`, attached `python -m<mod>` under-rated as `low` | **Medium** | Confirmed via live repro (`ALLOW [low]`) | Updated `assessRisk()` in `src/policy/commandPolicy.ts` | Fixed & verified |
+| Transitive `semver@7.8.5` ReDoS advisory in `dashboard/bridge` (`GHSA-rfgr-cjwv-66j6`) | **Medium** | `npm --prefix dashboard/bridge audit --omit=dev` (theoretical reachability via Fastify internal use) | Documented; not auto-upgraded to avoid unrequested lockfile churn | Open (Owner decision) |
+| Transitive `hono@4.13.17` advisory in root prod graph (`GHSA-fchq-xxfc-3c5m`) | **Low** | `npm audit --omit=dev` (AWS Lambda adapter unused in stdio server) | Documented; not reachable via CoMemor stdio transport | Open (Owner decision) |
+| Dev-only `vitest@3.2.7` / `tinypool <=2.1.1` / `@vitest/mocker` / `glob` / `minimatch` advisories | **Critical (dev-only)** | `npm audit` (not shipped in published package; breaking fix requires `vitest@5.1.2`) | Documented; excluded from published npm package | Open (Owner decision) |
+| `verifyFix` ignored `allowApprovalQueue: false`; `hasResolvedApproval` treated `approvalId: ""` as wildcard | **Low** | `src/core/memoryService.ts`, `src/policy/commandPolicy.ts` | Honored `allowApprovalQueue: false`, changed check to `approvalId !== undefined` | Fixed & verified |
+| CLI `stripControlChars` missed C1 (`0x80-0x9F`) & BiDi overrides; `/log` read entire `logs.jsonl` | **Low** | `src/cli/commands.ts` | Expanded control-char stripping and capped `/log` read to trailing 256 KB | Fixed & verified |
+| `GET /api/records` missing `limit`/`offset` clamping; SSE `reply.raw.write` unguarded | **Low** | `dashboard/bridge/src/index.ts` | Clamped `limit` `[1, 1000]` / `offset >= 0`; wrapped SSE writes | Fixed & verified |
+| URL-encoded `?token=ghp_%41%42...`, whitespace-split secrets, short keys, and unlabeled hex-only secrets evade redaction | **Informational** | `tests/security/adversarial-redaction.test.ts` (explicitly tracked known limitation) | Preserved test unchanged; documented in `docs/limitations.md` and `skills/comemor/references/security.md` | Documented |
+| `dashboard/bridge/src/index.ts` exposes unauthenticated loopback HTTP without CSRF token (mitigated partially by JSON Content-Type CORS preflight + `Host` check) | **Informational** | `127.0.0.1` loopback boundary; any local OS user process can call endpoints | Documented in `docs/threat-model.md` and `skills/comemor/references/security.md` | Documented |
+| `dashboard/bridge/src/db.ts` reads `parsed.staleness?.isStale` (never persisted) and falls back to `verifiedCount / total` when no Wilson scores exist | **Informational** | `dashboard/bridge/src/db.ts` lines 297, 308 | `OverviewScreen` already labels stale count as evaluated at retrieval time; noted for future improvement | Documented |
+| `go test ./...` and `..foo` falsely rejected as workspace escape; `extractCommandFamily` broke on quoted Windows paths with spaces; `getStats()` counted passed-then-failed as passed; doc drift (`5-minute` window, `64KB`, `reconciliation.json`, fingerprint formula, `record_failure_success`) | **Informational / Bug** | Reproduced live & confirmed in source | Fixed in `commandPolicy.ts`, `match.ts`, `memoryService.ts`, `db.ts`, `OverviewScreen.tsx`, `server.ts`, `README.md`, `docs/` | Fixed & verified |
+
+---
+
+## 5. Testing and Verification
+
+Executed locally on Windows (`win32`), Node.js `v24.11.0`, npm `11.6.1`.
+
+| Check | Result | Details |
+|---|---|---|
+| Root unit, integration, security & E2E tests (`npm run check`) | **PASS** | `43 passed (43)` test files, `487 passed (487)` tests (55.80 s) |
+| Post-format bridge/E2E re-verification (`vitest run` on 3 suites) | **PASS** | `tests/security/audit-hardening.test.ts` (17), `tests/integration/dashboard-static-serving.test.ts` (1), `tests/e2e/cli-launcher.test.ts` (7) — `25 passed (25)` (12.63 s) against rebuilt `bundle.cjs` |
+| Typecheck (root, bridge, frontend) | **PASS** | `tsc -p tsconfig.test.json --noEmit`, bridge `tsc --noEmit`, frontend `tsc --noEmit` — 0 errors |
+| Lint (root, bridge, frontend) | **PASS** | ESLint across `src`/`tests`, `dashboard/bridge/src`, `dashboard/frontend/src` — 0 errors, 0 warnings |
+| Formatting (root, bridge, frontend) | **PASS** | Prettier checks passed across all 3 packages |
+| Production build (`npm run build:all` + bridge `build`) | **PASS** | Root `tsc`, `dashboard/bridge/dist/bundle.cjs` (2.3 MB), bridge `tsc`, `dashboard/frontend/dist/` (`index.html`, JS 389.14 kB, CSS 26.62 kB) |
+| Package dry run (`npm pack --dry-run`) | **PASS** | `comemor@1.2.0`, 135 files, 1.1 MB packed / 3.9 MB unpacked (`1,074,098` bytes actual tarball) |
+| Isolated tarball install & live migration smoke test | **PASS** | Installed `comemor-1.2.0.tgz` into temp consumer (`added 114 packages in 16s`); verified `comemor.cmd --version` (`CoMemor v1.2.0`), `--help`, live `.agent-memory/` → `.comemor/` rename preserving `records.jsonl`, and pure JSON-RPC `initialize` response on `stdout` |
+| SPDX header check (`node scripts/check-spdx.mjs`) | **PASS** | Passed on tracked files before committing (all 3 new `.ts` files carry SPDX headers; re-verify after staging/committing) |
+| Cross-platform CI (`ubuntu`, `windows`, `macos` × Node `22.x`, `24.x`) | **Unverified locally** | Matrix exists in `.github/workflows/ci.yml`; local run was Windows / Node `24.11.0` only; GitHub Actions has not yet run on `chore/release-audit-prep` |
+| Dependency audit (`npm audit`) | **PASS (with noted advisories)** | Root prod: 1 low (`hono`); bridge prod: 1 moderate (`semver`); frontend prod: 0; root dev: 2 critical (`tinypool` via `vitest@3.2.7`) |
+| Production license check (`scripts/check-licenses.mjs`) | **Not re-run** | No dependency packages were added or changed; script fetches `license-checker-rseidelsohn@5.0.1` via `npx --yes` |
+| Skill validation (`quick_validate.py skills/comemor`) | **PASS** | Printed `Skill is valid!`; all 4 relative links in `SKILL.md` verified present on disk |
+
+---
+
+## 6. Changes Made
+
+- **`src/core/memoryDir.ts` (new):** Canonical `.comemor` directory constant and `resolveDefaultMemoryDir()` with safe `.agent-memory` rename migration, conflict preservation when both exist, symlink/non-directory guard, and rename-failure fallback (never creates an empty `.comemor/`). Regression suite: `tests/unit/memoryDir.test.ts` (7 tests).
+- **`src/server.ts`:** Wired `resolveDefaultMemoryDir()` (`migrate: true` only when `--dir` and `AGENT_MEMORY_DIR` are unset, printing migration notices to `stderr`), updated `SAFE_WORKFLOW_TEXT` paths and step 7 (`record_verification_outcome`).
+- **`src/policy/commandPolicy.ts`:** Defaulted `memoryDir` via `resolveDefaultMemoryDir(..., { migrate: false })`; fixed inline-code/option-cluster/stdin/preload bypasses (preserving existing `-e/--eval` message), `rawBinary` containment, attached short-flag paths, shell/home expansion, same-drive `C:secret.txt`, VCS/SCP specs, `go test ./...`/`..foo` false positive, risk elevations, empty `approvalId` mismatch, and unreachable `return false;`. Regression suite: `tests/security/audit-hardening.test.ts` + updated `.comemor` expectations in `tests/security/command-policy.test.ts`.
+- **`src/core/redact.ts`:** Added `github_pat_`, `Authorization: Basic`/`Digest`, `Proxy-Authorization`, JSON credential fields, suffixed env keys, truncated PEM keys, safer URI password matching, and `ANTHROPIC_KEY_REGEX` ordering. Regression tests in `tests/security/audit-hardening.test.ts` (including 128 KB latency check).
+- **`src/core/poisonDetector.ts`:** Added uppercase Cyrillic and Greek homoglyphs to `HOMOGLYPH_CHARS` / `HOMOGLYPH_MAP`.
+- **`src/storage/verificationEvents.ts`:** Recreated deleted file with `flag: 'a'` in `append()`, added atomic locked `appendIfNew()` eliminating TOCTOU race.
+- **`src/core/memoryService.ts`:** Honored `allowApprovalQueue: false`, redacted `evidenceRef`, switched `recordVerificationOutcome()` to `appendIfNew()`, fixed `getStats()` latest-outcome counting.
+- **`src/core/match.ts` & `src/core/diagnostics.ts`:** Fixed quoted Windows binary paths in `extractCommandFamily()` and stripped `\0` in `buildFts5Query()`.
+- **`src/schemas/toolSchemas.ts`:** Added `maxLength` to `VERIFY_FIX_SCHEMA` / `LIST_MEMORY_STATS_SCHEMA` and `format: 'date-time'` to `reportedAt`.
+- **`src/cli/args.ts`, `src/cli/commands.ts`, `src/tools/verifyFix.ts`, `src/core/logger.ts`:** Updated version fallback (`1.2.0`) and `.comemor` copy; hardened `stripControlChars()` (C1 + BiDi) and bounded `/log` reads to 256 KB.
+- **`dashboard/bridge/src/index.ts`, `db.ts`, `tail.ts`:** Added `.comemor` discovery with read-only `.agent-memory` fallback, loopback-only `Host` check, clamped `limit`/`offset`, validated `POST /api/approvals/:id/decision`, guarded SSE writes, fixed `getStats()` latest-outcome counting, bumped fallback version to `1.2.0`.
+- **`dashboard/frontend/src/`:** Bumped `CONSOLE_VERSION` to `1.2.0`, updated `workspaceNameFromMemoryDir()` for `.comemor` and `.agent-memory`, fixed `OverviewScreen` typo (`record_failure_success` → `record_failure`), updated `.comemor` paths in `BenchmarkScreen.tsx` and `types.ts`.
+- **Scripts & repo hygiene:** Updated `.gitignore` and `scripts/check-spdx.mjs` (both `.comemor` and `.agent-memory`), benchmark scripts (`harness.ts`, `benchmark-retrieval.ts`, `scale-benchmark.ts`), and `package.json` / `package-lock.json` across root, bridge, and frontend (`1.2.0`).
+- **Tests:** Added `tests/unit/memoryDir.test.ts` (7 tests), `tests/security/audit-hardening.test.ts` (17 tests), `workspaceNameFromMemoryDir` test in `tests/unit/dashboardFormat.test.ts`; updated `tests/integration/startup-validation.test.ts`, `tests/security/command-policy.test.ts`, and `tests/security/dashboard-isolation.test.ts` (`res` null guard).
+- **Documentation & Skill:** Added `skills/comemor/` (5 files), updated `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `docs/threat-model.md`, `docs/limitations.md`, `docs/operations/migration-guide.md`, `docs/operations/operations-guide.md`, `docs/release-checklist.md`, `docs/sbom-and-dependency-audit.md`, `docs/architecture/*`, `docs/dashboard-*`, `docs/mcp-host-config.md`, `docs/user-guide.md`, and `docs/images/architecture-*.svg`. Left `web/` untouched so it does not claim `v1.2.0` is live on npm before publication.
+
+---
+
+## 7. CoMemor Agent Skill
+
+- **Skill name:** `comemor`
+- **Directory:** `skills/comemor/`
+- **Files created:**
+  - `skills/comemor/SKILL.md` (94 lines, 6,634 bytes)
+  - `skills/comemor/references/setup.md` (140 lines, 6,236 bytes)
+  - `skills/comemor/references/tool-reference.md` (128 lines, 8,175 bytes)
+  - `skills/comemor/references/workflows.md` (67 lines, 5,852 bytes)
+  - `skills/comemor/references/security.md` (40 lines, 4,077 bytes)
+- **Validation:** `python C:\Users\prasa\.agents\skills\skill-creator\scripts\quick_validate.py skills/comemor` → `Skill is valid!`. All 4 relative reference links verified present.
+- **Discovery convention:** Standard `skills/<name>/SKILL.md` directory with `agentskills.io` YAML frontmatter (`name`, `description`, `license`, `compatibility`, `metadata`).
+- **Deliberate npm packaging choice:** Excluded `skills/` from `package.json` `"files"` so the runtime npm tarball stays lean; `skills.sh` discovers skills directly from the GitHub repository.
+- **Install command (once pushed to `origin/main`):** `npx skills add CoMemor/CoMemor --skill comemor`
+- **Indexing status:** **Not independently verified** — `skills/comemor/` has not been pushed to GitHub yet.
+
+---
+
+## 8. Release Preparation
+
+- **Previous version / tag:** `1.1.5` (`v1.1.5`)
+- **Prepared version:** `1.2.0` (minor bump: new `.comemor/` default with backward-compatible auto-migration, `skills/comemor/`, `feat:` bun/deno lockfile support `#32`, plus bug and security fixes — no breaking schema change)
+- **Synchronized version files:** `package.json`, `package-lock.json`, `dashboard/bridge/package.json`, `dashboard/bridge/package-lock.json`, `dashboard/frontend/package.json`, `dashboard/frontend/package-lock.json`, `src/cli/args.ts`, `dashboard/bridge/src/index.ts`, `dashboard/frontend/src/App.tsx`, active `docs/`
+- **Changelog:** `CHANGELOG.md` updated with `## [1.2.0] - 2026-12-24` (retained historical `## [Unreleased] — v1.1 Remediation (Phases 1–4 Baseline)` section to preserve `doc-consistency.test.ts` coverage)
+- **GitHub release notes draft:** `reports/release-readiness/GITHUB-RELEASE-NOTES-v1.2.0.md`
+- **Package contents verified:** 135 files, 1.1 MB packed / 3.9 MB unpacked; minor note: `dashboard/bridge/dist/` ships both `bundle.cjs` and individual compiled `.js`/`.d.ts`/`.map` files (~80 KB extra, unchanged from `1.1.5`).
+- **Remaining publication steps (do NOT run until approved):**
+  1. Merge `chore/release-audit-prep` into `main` (and verify GitHub Actions CI passes across Ubuntu, Windows, macOS × Node 22/24, plus `spdx-check`, `license-check`, and `cla`).
+  2. Create signed/annotated tag `v1.2.0` using `reports/release-readiness/GITHUB-RELEASE-NOTES-v1.2.0.md`.
+  3. Publish `npm publish` from clean CI/maintainer checkout after CI is green.
+  4. Create GitHub Release `v1.2.0` from `reports/release-readiness/GITHUB-RELEASE-NOTES-v1.2.0.md`.
+  5. Update `web/` marketing/docs pages from `1.1.5` to `1.2.0` **after** npm publication is live, and verify `npx skills add CoMemor/CoMemor --skill comemor` / `skills.sh` indexing.
+
+---
+
+## 9. Remaining Blockers
+
+No code-level blockers prevent merging `chore/release-audit-prep` for CI verification. Before publishing `v1.2.0` to npm, complete:
+
+1. **Cross-platform CI gate:** GitHub Actions matrix (`ubuntu-latest`, `windows-latest`, `macos-latest` × Node `22.x`/`24.x`), `spdx-check.yml`, and `license-check.yml` must run and pass on the final branch state.
+2. **Contributor attribution verification:** Confirm exact GitHub PR author logins for `#32`, `#36`, `#38`/`#39`, `#41`, `#42`, `#47`, `#48`, `#55` (no `gh` CLI is installed locally; attribution was derived from local merge commit refs).
+3. **Pre-release `main` synchronization:** Local `main` is still at `48d0e68` while `chore/release-audit-prep` is based on `origin/main` (`d0d121c`).
+
+---
+
+## 10. Owner Decisions
+
+1. **Dependency updates before release:** Decide whether to run non-breaking `npm audit fix` in `dashboard/bridge` (`semver 7.8.5 → 7.8.6`, `GHSA-rfgr-cjwv-66j6`, moderate) and root (`hono 4.13.17 → 4.13.26+`, `GHSA-fchq-xxfc-3c5m`, low), and whether to schedule a separate PR to upgrade dev-only `vitest@3.2.7` → `5.x` (`tinypool` critical advisories).
+2. **`package.json` `"files"` trim (optional):** Decide whether to ship only `dashboard/bridge/dist/bundle.cjs` instead of all files in `dashboard/bridge/dist/` in a future release (~80 KB savings).
+3. **Local `.agent-memory/` in this checkout:** Left untouched during audit testing; on your next `npx comemor` run in this repo (without `AGENT_MEMORY_DIR` set), CoMemor will automatically rename it to `.comemor/`.
+4. **Release publication & `web/` update:** Approve pushing `chore/release-audit-prep`, tagging `v1.2.0`, publishing to npm, creating the GitHub Release, and then updating `web/` version strings from `1.1.5` to `1.2.0`.

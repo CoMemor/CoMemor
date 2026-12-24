@@ -1,6 +1,6 @@
 # MCP Host Configuration
 
-> **Applies to:** CoMemor `v1.1.5`  
+> **Applies to:** CoMemor `v1.2.0`  
 > **MCP Protocol Baseline:** `2024-11-05` / SDK `1.x` (`@modelcontextprotocol/sdk@1.32.2`, see [ADR-007](adr/ADR-007-mcp-spec-version.md))  
 > **Node.js Requirement:** `>= 22.5.0`
 
@@ -81,7 +81,7 @@ When running from a built local repository checkout (`npm run build:all`), point
 | ---------------------------------------------- | -------------------------- | --------------------------------------------------- |
 | `--no-dashboard` / `COMEMOR_NO_DASHBOARD=1`    | Enabled                    | Disable automatic dashboard bridge launch           |
 | `-p, --port <port>` / `COMEMOR_DASHBOARD_PORT` | `4321`                     | Preferred dashboard port (falls back if occupied)   |
-| `--dir <path>` / `AGENT_MEMORY_DIR`            | `<cwd>/.agent-memory`      | Path to the memory store directory                  |
+| `--dir <path>` / `AGENT_MEMORY_DIR`            | `<cwd>/.comemor`      | Path to the memory store directory                  |
 | `--repo <name>` / `AGENT_MEMORY_REPO`          | Git repo / `basename(cwd)` | Repository scope identifier                         |
 | `-v, --verbose` / `COMEMOR_VERBOSE=1`          | Off                        | Stream Pino JSON logs and SQLite notice to `stderr` |
 | `-V, --version` / `-h, --help`                 | —                          | Print version or CLI help to `stderr` and exit      |
@@ -107,4 +107,4 @@ When running from a built local repository checkout (`npm run build:all`), point
 The MCP server **never** writes banners, logs, or Node warnings to `stdout` — `stdout` carries JSON-RPC 2.0 framing only.
 
 - Interactive terminals (`stdin.isTTY && stderr.isTTY`) render the monochrome CoMemor banner and open the interactive `stderr`-bound slash-command REPL (`Tab` completion, `/help`, `/log`, `/stats`, `/records`, `/status`, `/dashboard`, `/clear`, `/version`, `/quit`).
-- Non-TTY MCP hosts bypass the REPL completely and receive a single concise readiness line on `stderr`, with structured Pino logs written to `.agent-memory/logs.jsonl` (and streamed to `stderr` when `--verbose` is passed).
+- Non-TTY MCP hosts bypass the REPL completely and receive a single concise readiness line on `stderr`, with structured Pino logs written to `.comemor/logs.jsonl` (and streamed to `stderr` when `--verbose` is passed).

@@ -1,6 +1,6 @@
 # Developer & Agent Integration Guide
 
-> **Ecosystem:** `CoMemor` (`v1.1.5`)  
+> **Ecosystem:** `CoMemor` (`v1.2.0`)  
 > **MCP Protocol Baseline:** `2024-11-05` / SDK `1.x` ([ADR-007](adr/ADR-007-mcp-spec-version.md))  
 > **Audience:** Software Engineers, Tech Leads, AI Agents, and Platform Engineers
 
@@ -43,8 +43,8 @@ A common question is: _"Does this run in parallel as a local background HTTP/net
 │   • Evaluates inputs with strict Zod schemas                            │
 │   • Sanitizes secrets synchronously (Entropy + Regex)                   │
 │   • Neutralizes prompt injection & Cyrillic homoglyphs                  │
-│   • Reads & appends to .agent-memory/records.jsonl (Git source-of-truth)│
-│   • Queries fast ephemeral cache in .agent-memory/index.db (node:sqlite)│
+│   • Reads & appends to .comemor/records.jsonl (Git source-of-truth)│
+│   • Queries fast ephemeral cache in .comemor/index.db (node:sqlite)│
 └────────────────────────────────────┬────────────────────────────────────┘
                                      │ Auto-launched separate process
                                      ▼
@@ -61,7 +61,7 @@ A common question is: _"Does this run in parallel as a local background HTTP/net
 
 1. **Zero Open Ports:** No firewall prompts, no port collision (`EADDRINUSE`), and zero network attack surface.
 2. **Lifecycle Bound to Host:** Your IDE or agent automatically starts the MCP process when needed and shuts it down when the session ends.
-3. **Protocol Safety:** JSON-RPC framing is strictly isolated to `stdout`. All diagnostic logs are redirected to `stderr` and `.agent-memory/logs.jsonl`.
+3. **Protocol Safety:** JSON-RPC framing is strictly isolated to `stdout`. All diagnostic logs are redirected to `stderr` and `.comemor/logs.jsonl`.
 
 ### The Role of the Dashboard
 
@@ -99,35 +99,35 @@ The compiled server entrypoint is located at `dist/server.js` (`build:all` also 
 
 ### Step 3.2: Initialize the Target Project Repository
 
-In your target software project repository (e.g. `my-project/`), initialize the `.agent-memory` directory:
+In your target software project repository (e.g. `my-project/`), initialize the `.comemor` directory:
 
 ```bash
 cd /path/to/my-project
 
 # Create memory directory
-mkdir -p .agent-memory
+mkdir -p .comemor
 
 # Touch the source-of-truth append-only JSONL files
-touch .agent-memory/records.jsonl
-touch .agent-memory/verification-events.jsonl
+touch .comemor/records.jsonl
+touch .comemor/verification-events.jsonl
 
 # Initialize schema version
-echo 1 > .agent-memory/schema-version
+echo 1 > .comemor/schema-version
 ```
 
 Configure `.gitignore` in your target repository so that only the immutable source-of-truth logs (`records.jsonl` and `verification-events.jsonl`) are tracked in git, while ephemeral caches and local coordination files remain untracked:
 
 ```gitignore
 # In my-project/.gitignore:
-.agent-memory/index.db*
-.agent-memory/logs.jsonl
-.agent-memory/approvals-pending.jsonl
-.agent-memory/approvals-resolved.jsonl
-.agent-memory/dashboard.json
-.agent-memory/.dashboard-launch.lockfile
+.comemor/index.db*
+.comemor/logs.jsonl
+.comemor/approvals-pending.jsonl
+.comemor/approvals-resolved.jsonl
+.comemor/dashboard.json
+.comemor/.dashboard-launch.lockfile
 ```
 
-_(Notice: `.agent-memory/records.jsonl` and `.agent-memory/verification-events.jsonl` are explicitly **committed to git** so your entire team shares memory and confidence evidence across machines and branches!)_
+_(Notice: `.comemor/records.jsonl` and `.comemor/verification-events.jsonl` are explicitly **committed to git** so your entire team shares memory and confidence evidence across machines and branches!)_
 
 ---
 
@@ -178,7 +178,7 @@ claude mcp add comemor -- npx comemor
 Or configure environment variables via your shell profile:
 
 ```bash
-export AGENT_MEMORY_DIR="$(pwd)/.agent-memory"
+export AGENT_MEMORY_DIR="$(pwd)/.comemor"
 export AGENT_MEMORY_REPO="$(basename $(pwd))"
 ```
 
@@ -247,7 +247,7 @@ sequenceDiagram
     actor Developer
     participant Agent as AI Agent (IDE)
     participant Memory as CoMemor
-    participant Git as Git Repo (.agent-memory)
+    participant Git as Git Repo (.comemor)
     actor Operator as Human Reviewer
 
     Agent->>Agent: Runs `npm test` -> FAILS (exit code 1)
@@ -260,8 +260,8 @@ sequenceDiagram
     Agent->>Memory: tool_call: record_failure(command, output, fixCommands, explanation)
     Memory->>Memory: Redact secrets (Entropy + Regex)
     Memory->>Memory: Check poisoning heuristics
-    Memory->>Git: Append record to .agent-memory/records.jsonl
-    Developer->>Git: git add .agent-memory/records.jsonl && git commit
+    Memory->>Git: Append record to .comemor/records.jsonl
+    Developer->>Git: git add .comemor/records.jsonl && git commit
 ```
 
 ### Detailed Breakdown of Steps:
@@ -288,12 +288,12 @@ sequenceDiagram
 4. **Policy Validation (`verify_fix`):**  
    The agent calls `verify_fix(command, dryRun: true)` to evaluate command safety before proposing execution to the host IDE/user:
    - **Dry-Run Policy Evaluation (`dryRun: true`):** Validates commands against the static policy engine and returns structured risk reasons (`riskReasons`). CoMemor **never** executes commands (`executedByServer: false`, `requiresHostConfirmation: true`).
-   - **Audit Logging (`dryRun: false`):** Logs non-destructive proposals to `.agent-memory/approvals-pending.jsonl` for operator review in the Memory Console (`pending_approval`). Recording an operator decision writes to `.agent-memory/approvals-resolved.jsonl` as an audit trail only.
+   - **Audit Logging (`dryRun: false`):** Logs non-destructive proposals to `.comemor/approvals-pending.jsonl` for operator review in the Memory Console (`pending_approval`). Recording an operator decision writes to `.comemor/approvals-resolved.jsonl` as an audit trail only.
    - **Destructive Commands Permanently Denied:** Inherently destructive commands (e.g. `rm`, `sudo`, `chmod`, `git reset --hard`, `npm publish`, shell chaining `;`, `|`, `&`) are rejected immediately.
 5. **Redacted Persistence (`record_failure`) & Outcome Reporting (`record_verification_outcome`):**  
    Once resolved, the agent calls `record_failure`. The two-layer redaction pipeline sanitizes credentials and high-entropy strings ($H \ge 4.5$) before appending to `records.jsonl`. Calling `record_verification_outcome` records caller-asserted pass/fail evidence to `verification-events.jsonl` to drive honest Wilson confidence scores.
 6. **Team-Wide Git Sync:**  
-   When the developer commits `.agent-memory/records.jsonl`, teammates pulling the commit inherit the redacted fix records cleanly.
+   When the developer commits `.comemor/records.jsonl`, teammates pulling the commit inherit the redacted fix records cleanly.
 
 ---
 
@@ -332,7 +332,7 @@ Open the dashboard URL to access:
 | :--------------------- | :----------------------------------------------------------- | :---------------------- |
 | **1. Install / Build** | Use `npx comemor` (or run `npm run build:all` locally)       | Once per release        |
 | **2. Host Config**     | Add MCP config to your IDE (`mcp.json`)                      | Once per machine        |
-| **3. Project Setup**   | Create `.agent-memory/records.jsonl` and update `.gitignore` | Once per repo           |
+| **3. Project Setup**   | Create `.comemor/records.jsonl` and update `.gitignore` | Once per repo           |
 | **4. Agent Rules**     | Add workflow guidelines to project `AGENTS.md`               | Once per repo           |
 | **5. Daily Dev**       | Agent finds, assesses, and records fixes and outcomes        | Automatic during coding |
-| **6. Git Sharing**     | `git commit .agent-memory/records.jsonl`                     | On pull request / push  |
+| **6. Git Sharing**     | `git commit .comemor/records.jsonl`                     | On pull request / push  |

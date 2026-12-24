@@ -25,7 +25,7 @@ C4Context
   Rel(developer, dashboard, "Views retrieval explainability, approvals queue, security audit")
   Rel(mcpHost, mcpServer, "Invokes tools over stdio (JSON-RPC 2.0)")
   Rel(mcpServer, workspace, "Inspects lockfiles and validates workspace path boundaries")
-  Rel(mcpServer, git, "Appends to .agent-memory/records.jsonl; reads commit provenance")
+  Rel(mcpServer, git, "Appends to .comemor/records.jsonl; reads commit provenance")
   Rel(dashboard, git, "Reads records.jsonl and index.db (read-only); writes approvals-resolved.jsonl audit decisions")
 ```
 
@@ -117,7 +117,7 @@ graph TD
       Static[Static React Frontend]
     end
 
-    subgraph Filesystem: .agent-memory/
+    subgraph Filesystem: .comemor/
       JSONL[(records.jsonl<br/>Source of Truth)]
       VEVENTS[(verification-events.jsonl<br/>Outcome Log)]
       DB[(index.db<br/>Rebuildable SQLite)]

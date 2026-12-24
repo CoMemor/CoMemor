@@ -173,7 +173,13 @@ Restart Antigravity after saving.
 
 ### Teach your agent to use it
 
-Once connected, add these rules to your project's `AGENTS.md` (or your host's instructions field):
+CoMemor ships an official Agent Skill at [`skills/comemor/`](skills/comemor/SKILL.md) (compatible with the [Agent Skills specification](https://agentskills.io)). Once published on GitHub, install it with:
+
+```bash
+npx skills add CoMemor/CoMemor --skill comemor
+```
+
+Or add these rules to your project's `AGENTS.md` (or your host's instructions field):
 
 <details>
 <summary><b>Show the rules</b></summary>
@@ -207,12 +213,12 @@ You have access to the CoMemor MCP server, which stores and retrieves error fixe
 
 ## How it works
 
-CoMemor runs beside your AI host as a local MCP server over stdio. The agent calls five tools; CoMemor stores redacted records in `.agent-memory/` inside your repo. A separate, read-only dashboard process lets you inspect everything.
+CoMemor runs beside your AI host as a local MCP server over stdio. The agent calls five tools; CoMemor stores redacted records in `.comemor/` inside your repo (automatically renaming legacy `.agent-memory/` on startup). A separate, read-only dashboard process lets you inspect everything.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/images/architecture-light.svg">
-  <img alt="Architecture: the AI coding agent talks MCP over stdio to the CoMemor server, which reads and writes .agent-memory in your repository; the Memory Console is a separate local process." src="docs/images/architecture-light.svg" width="100%">
+  <img alt="Architecture: the AI coding agent talks MCP over stdio to the CoMemor server, which reads and writes .comemor in your repository; the Memory Console is a separate local process." src="docs/images/architecture-light.svg" width="100%">
 </picture>
 
 **The pieces**
@@ -230,7 +236,7 @@ CoMemor runs beside your AI host as a local MCP server over stdio. The agent cal
 | `find_fix` | before retrying an error | Looks up exact and fuzzy matches. Returns ranked candidates with staleness and confidence signals. |
 | `record_failure` | after a fix is confirmed | Stores the failure and fix as a record. Secrets are redacted before writing. |
 | `verify_fix` | to vet a proposed command | Returns a policy assessment and a structured proposal. **Never executes.** Always `requiresHostConfirmation: true`. |
-| `record_verification_outcome` | after the fix is run | Appends a `passed` or `failed` event. It feeds the Wilson confidence score (5-minute idempotency window per record). |
+| `record_verification_outcome` | after the fix is run | Appends a `passed` or `failed` event. It feeds the Wilson confidence score (idempotent by `attemptId`). |
 | `list_memory_stats` | for a status check | Returns record, quarantine, pending-approval and reconciliation counts. |
 
 ## Memory Console
@@ -268,7 +274,7 @@ In an interactive terminal, `npx comemor` also gives you a slash-command prompt 
 |---|---|---|
 | `--no-dashboard` · `COMEMOR_NO_DASHBOARD=1` | off | Run the MCP server only |
 | `-p, --port` · `COMEMOR_DASHBOARD_PORT` | `4321` | Preferred dashboard port (falls back if busy) |
-| `--dir` · `AGENT_MEMORY_DIR` | `.agent-memory/` | Storage directory |
+| `--dir` · `AGENT_MEMORY_DIR` | `.comemor/` (auto-migrates `.agent-memory/`) | Storage directory |
 | `--repo` · `AGENT_MEMORY_REPO` | git repo or dir name | Repository identifier used for staleness checks |
 | `-v, --verbose` · `COMEMOR_VERBOSE=1` | off | Stream raw logs to `stderr` |
 | `BRIDGE_PORT` | `4321` | Port when running `npx comemor-dashboard` directly |
@@ -279,10 +285,10 @@ You can also run just the dashboard with `npx comemor-dashboard`.
 
 ## Where your data lives
 
-Everything is in `.agent-memory/` inside your project:
+Everything is in `.comemor/` inside your project (upgrading from `< 1.2.0` automatically renames `.agent-memory/` to `.comemor/`, or falls back to `.agent-memory/` with a warning if renaming fails):
 
 ```text
-.agent-memory/
+.comemor/
 ├── records.jsonl               # append-only fixes. Commit this, after reviewing it.
 ├── verification-events.jsonl   # outcome events behind confidence scores. Commit this too.
 ├── index.db                    # SQLite FTS5 index. Gitignored, rebuilt automatically.
@@ -296,14 +302,14 @@ Everything is in `.agent-memory/` inside your project:
 <summary><b>Suggested <code>.gitignore</code> entries</b></summary>
 
 ```gitignore
-.agent-memory/*.db
-.agent-memory/*.db-shm
-.agent-memory/*.db-wal
-.agent-memory/logs.jsonl
-.agent-memory/approvals-pending.jsonl
-.agent-memory/approvals-resolved.jsonl
-.agent-memory/dashboard.json
-.agent-memory/.dashboard-launch.lockfile
+.comemor/*.db
+.comemor/*.db-shm
+.comemor/*.db-wal
+.comemor/logs.jsonl
+.comemor/approvals-pending.jsonl
+.comemor/approvals-resolved.jsonl
+.comemor/dashboard.json
+.comemor/.dashboard-launch.lockfile
 ```
 </details>
 
@@ -352,8 +358,10 @@ src/            MCP server (TypeScript)
 ├── tools/      MCP tool handlers
 └── policy/     command allowlist and policy assessment
 dashboard/
-├── bridge/     read-only Fastify bridge to .agent-memory
+├── bridge/     read-only Fastify bridge to .comemor (or legacy .agent-memory)
 └── frontend/   React + Vite Memory Console (pre-built in the package)
+skills/
+└── comemor/    Agent Skills package (SKILL.md + references/)
 tests/          unit, integration, security and e2e suites
 docs/           architecture, ADRs, operations, threat model, evaluation
 web/            comemor.tech (static site)

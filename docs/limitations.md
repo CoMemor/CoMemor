@@ -1,6 +1,6 @@
 # System Limitations & Threat Boundaries
 
-> **Document Status:** Current — v1.1.5  
+> **Document Status:** Current — v1.2.0  
 > **Audience:** Operators, Security Reviewers, Evaluators
 
 > [!NOTE]
@@ -20,9 +20,9 @@ The following limitations identified during the Phase 0 audit have been remediat
 | **F-03** JSONL corruption undetected                         | Corrupt lines preserved as `{corruptedLineHash, raw}`; recovery is logged and observable                                         |
 | **F-04** Risk level labels without explanation               | `assessRisk()` returns concrete `riskReasons` per command; generic labels removed                                                |
 | **F-05** Package manager always hardcoded as `npm`           | `buildEnvironmentSnapshot()` infers package manager from command, `packageManager` field, or lockfile; falls back to `'unknown'` |
-| **C-01** Duplicate verification attempts                     | 5-minute idempotency window per record; duplicate attempts rejected with structured error                                        |
+| **C-01** Duplicate verification attempts                     | Idempotent by caller-provided `attemptId` (atomic check+append under lock); conflicting reuse rejected with `conflict_rejected`  |
 | **C-02** FTS5 not in transaction                             | JSONL + FTS5 writes now atomic; partial writes roll back                                                                         |
-| **C-03** Corrupt recovery unobservable                       | `reconciliation.json` records `{rebuiltAt, recordCount, corruptedLines}`                                                         |
+| **C-03** Corrupt recovery unobservable                       | Corrupted JSONL lines emit SHA-256 hashes to `stderr`; SQLite `index_metadata` tracks reconciliation state (`last_reconciled_at`, `canonical_records_sha256`, `reconciled_count`) |
 | **X-02** "Sandboxed"/"safe to execute" in responses          | These phrases permanently removed from all `verifyFix` and `validateCommand` responses                                           |
 
 ---

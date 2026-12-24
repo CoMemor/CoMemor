@@ -32,7 +32,7 @@ npm run build
 >
 > - **NEVER** use `console.log()` anywhere in server source code.
 > - **NEVER** write informational or debug messages to `stdout`.
-> - All application logging must be routed through the Pino logger configured in `src/core/logger.ts`, which directs output to `process.stderr` and `.agent-memory/logs.jsonl`.
+> - All application logging must be routed through the Pino logger configured in `src/core/logger.ts`, which directs output to `process.stderr` and `.comemor/logs.jsonl`.
 
 Any PR that introduces `console.log` or writes raw strings to `stdout` will be rejected by CI.
 

@@ -1,6 +1,6 @@
 # Architecture — CoMemor
 
-**Version:** 1.1.5  
+**Version:** 1.2.0  
 **Date:** 2026-12-07  
 **Spec target:** SDK 1.x / `2024-11-05` baseline (2026-07-28 migration tracked in [ADR-007](../adr/ADR-007-mcp-spec-version.md))  
 **Status:** Authoritative — update via ADR before changing structural decisions
@@ -30,7 +30,7 @@ C4Context
   Rel(dev, dashboard, "Browses records, inspects retrieval scores, records operator review decisions")
   Rel(mcpServer, git, "records.jsonl committed; SQLite index gitignored")
   Rel(ci, mcpServer, "Builds, tests, and optionally runs validate-memory")
-  Rel(dashboard, mcpServer, "Reads .agent-memory files (read-only), writes approvals-resolved.jsonl on human decision")
+  Rel(dashboard, mcpServer, "Reads .comemor files (read-only), writes approvals-resolved.jsonl on human decision")
 ```
 
 ---
@@ -51,7 +51,7 @@ C4Container
     Container(retriever, "Retriever", "TypeScript / node:sqlite FTS5", "Exact SHA-256 lookup first; bounded fuzzy (token similarity) fallback with score/threshold.")
     Container(verifier, "Policy Verifier", "TypeScript", "Static allowlist, workspace containment, riskReasons, and audit proposal logging. Never executes commands.")
     Container(repoAdapter, "Repository Adapter", "TypeScript / node:sqlite / fs", "Atomic JSONL + FTS5 transactions; disposable node:sqlite index.")
-    Container(logger, "Structured Logger", "pino (stderr + logs.jsonl)", "Structured logs → .agent-memory/logs.jsonl (plus stderr with --verbose). Never touches stdout.")
+    Container(logger, "Structured Logger", "pino (stderr + logs.jsonl)", "Structured logs → .comemor/logs.jsonl (plus stderr with --verbose). Never touches stdout.")
   }
 
   System_Boundary(dash, "Dashboard Process (separate Node process, 127.0.0.1:4321)") {
@@ -61,7 +61,7 @@ C4Container
 
   ContainerDb(jsonl, "records.jsonl", "Append-only JSONL", "Source of truth. Git-tracked. Human-readable diff.")
   ContainerDb(sqlite, "SQLite index (*.db)", "node:sqlite", "Disposable. Gitignored. Rebuilt from JSONL on startup or schema mismatch.")
-  ContainerDb(logsJsonl, ".agent-memory/logs.jsonl", "Newline-delimited JSON", "Structured log stream. Gitignored. Tailed by bridge for live activity feed.")
+  ContainerDb(logsJsonl, ".comemor/logs.jsonl", "Newline-delimited JSON", "Structured log stream. Gitignored. Tailed by bridge for live activity feed.")
   ContainerDb(approvals, "approvals-resolved.jsonl", "Append-only JSONL", "Operator audit decisions written by bridge. Execution always remains with the host agent.")
 
   Rel(agent, mcpAdapter, "JSON-RPC over stdio (stdout only)")
@@ -154,7 +154,7 @@ sequenceDiagram
   App->>App: capture environment (os, node, lockfile hashes)
   App->>App: capture provenance (git commit, author)
   App->>+Repo: appendRecord(record) — atomic temp→rename
-  Repo->>Repo: write to .agent-memory/records.jsonl
+  Repo->>Repo: write to .comemor/records.jsonl
   Repo->>Repo: upsert SQLite index
   Repo-->>-App: {recordId}
   App->>Logger: log {event:"record_failure", recordId, fingerprint} → stderr + logs.jsonl
