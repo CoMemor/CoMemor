@@ -12,7 +12,7 @@ import fs from 'node:fs';
 const SOURCE_EXT_RE = /\.(ts|tsx|js|mjs|cjs|css|html|yml)$/;
 const EXCLUDED_EXACT = new Set(['web/googlea2b88911026fc0f3.html']);
 const EXCLUDED_PATH_RE =
-  /(^|\/)(node_modules|dist|build|dist-benchmark|coverage|\.git|\.comemor|\.agent-memory)\/|\.min\.(js|css)$|\.d\.ts$/;
+  /(^|\/)(node_modules|dist|build|dist-benchmark|coverage|\.git|\.comemor|\.agent-memory|\.agents|\.claude)\/|\.min\.(js|css)$|\.d\.ts$/;
 
 const REQUIRED_LICENSE = 'SPDX-License-Identifier' + ': GPL-3.0-only';
 const ALLOWED_COPYRIGHTS = [

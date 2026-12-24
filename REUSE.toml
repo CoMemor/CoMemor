@@ -53,3 +53,31 @@ path = "CLA.md"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Prasanna Sai S; Harmony Combined Contributor Agreement Template v1.0"
 SPDX-License-Identifier = "CC-BY-3.0"
+
+# Third-party vendored agent skills (recorded in skills-lock.json)
+[[annotations]]
+path = [
+  ".agents/skills/security-audit/**",
+  ".claude/skills/security-audit/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2025-2026 Cloudflare, Inc."
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+  ".agents/skills/release-skills/**",
+  ".claude/skills/release-skills/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Jim Liu"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+  ".agents/skills/seo-audit/**",
+  ".claude/skills/seo-audit/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2025 Corey Haines"
+SPDX-License-Identifier = "MIT"

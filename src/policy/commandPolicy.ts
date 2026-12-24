@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import { redactCommandArg, redactSensitiveData } from '../core/redact.js';
-import { resolveDefaultMemoryDir } from '../core/memoryDir.js';
+import { MEMORY_DIR_NAME, resolveDefaultMemoryDir } from '../core/memoryDir.js';
 import { appendLockedJsonlSync } from '../storage/jsonl.js';
 import type { Risk, VerifyFixOutput } from '../types.js';
 
@@ -638,9 +638,14 @@ export class CommandPolicyEngine {
   private memoryDir: string;
 
   constructor(workspaceRoot: string, memoryDir?: string) {
-    this.workspaceRoot = path.resolve(workspaceRoot);
-    this.memoryDir =
-      memoryDir ?? resolveDefaultMemoryDir(this.workspaceRoot, { migrate: false }).memoryDir;
+    if (isWindowsDrivePath(workspaceRoot) && process.platform !== 'win32') {
+      this.workspaceRoot = path.win32.resolve(workspaceRoot);
+      this.memoryDir = memoryDir ?? path.win32.join(this.workspaceRoot, MEMORY_DIR_NAME);
+    } else {
+      this.workspaceRoot = path.resolve(workspaceRoot);
+      this.memoryDir =
+        memoryDir ?? resolveDefaultMemoryDir(this.workspaceRoot, { migrate: false }).memoryDir;
+    }
   }
 
   /**
