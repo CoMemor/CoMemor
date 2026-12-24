@@ -271,7 +271,7 @@ export function OverviewScreen({
           {ageTotal === 0 ? (
             <EmptyState
               title="No records yet"
-              description="Records appear after an agent calls record_failure_success through the CoMemor MCP server."
+              description="Records appear after an agent calls record_failure through the CoMemor MCP server."
             />
           ) : (
             <>

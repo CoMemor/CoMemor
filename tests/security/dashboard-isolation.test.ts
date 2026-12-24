@@ -158,7 +158,8 @@ describe('Dashboard Process Isolation & Security Invariants', () => {
 
     // 2. Resolve approval
     const res = storage.resolveApproval('appr_test_123', 'approve', 'Operator approved via UI');
-    expect(res.success).toBe(true);
+    expect(res).not.toBeNull();
+    expect(res?.success).toBe(true);
 
     // 3. Verify approvals-resolved.jsonl was appended
     const resolvedPath = path.join(memoryDir, 'approvals-resolved.jsonl');

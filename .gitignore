@@ -1,10 +1,17 @@
 # Runtime data (SQLite index is disposable and must not be committed)
+.comemor/*.db
+.comemor/*.db-journal
+.comemor/*.db-wal
+.comemor/*.db-shm
 .agent-memory/*.db
 .agent-memory/*.db-journal
 .agent-memory/*.db-wal
 .agent-memory/*.db-shm
 
 # Keep the JSONL source of truth and README but NOT secrets or logs
+.comemor/logs.jsonl
+.comemor/approvals-pending.jsonl
+.comemor/approvals-resolved.jsonl
 .agent-memory/logs.jsonl
 .agent-memory/approvals-pending.jsonl
 .agent-memory/approvals-resolved.jsonl
@@ -46,7 +53,9 @@ Thumbs.db
 !.env.example
 
 
-# Local CoMemor runtime state
+# Local CoMemor runtime state (current .comemor and legacy .agent-memory)
+.comemor/
+.comemor/**
 .agent-memory/
 .agent-memory/**
 

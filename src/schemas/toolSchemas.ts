@@ -110,11 +110,13 @@ export const VERIFY_FIX_SCHEMA: ToolInputSchema = {
     recordId: {
       type: 'string',
       description: 'Optional record ID associated with the fix proposal being evaluated.',
+      maxLength: 128,
     },
     command: {
       type: 'string',
       description:
         'The proposed remediation command to validate against safety policy. CoMemor never executes this command — the structured proposal is returned for the host agent or IDE to execute under its own confirmation mechanism.',
+      maxLength: 1024,
     },
     dryRun: {
       type: 'boolean',
@@ -139,6 +141,7 @@ export const LIST_MEMORY_STATS_SCHEMA: ToolInputSchema = {
     repositoryId: {
       type: 'string',
       description: 'Optional repository ID filter.',
+      maxLength: 128,
     },
   },
   additionalProperties: false,
@@ -171,6 +174,7 @@ export const RECORD_VERIFICATION_OUTCOME_SCHEMA: ToolInputSchema = {
     },
     reportedAt: {
       type: 'string',
+      format: 'date-time',
       description: 'Optional ISO-8601 timestamp when the outcome was observed (caller clock).',
     },
     evidenceRef: {

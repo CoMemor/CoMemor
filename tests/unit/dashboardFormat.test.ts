@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import {
   formatGitBranch,
   formatWilsonConfidence,
+  workspaceNameFromMemoryDir,
 } from '../../dashboard/frontend/src/lib/format.js';
 
 describe('dashboard format helpers: Git branch & Wilson confidence', () => {
@@ -103,6 +104,17 @@ describe('dashboard format helpers: Git branch & Wilson confidence', () => {
         hasData: true,
         isSparse: false,
       });
+    });
+  });
+
+  describe('workspaceNameFromMemoryDir', () => {
+    it('extracts parent workspace name for both .comemor and legacy .agent-memory', () => {
+      expect(workspaceNameFromMemoryDir('/repo/my-app/.comemor')).toBe('my-app');
+      expect(workspaceNameFromMemoryDir('C:\\Users\\dev\\my-app\\.comemor')).toBe('my-app');
+      expect(workspaceNameFromMemoryDir('/repo/my-app/.agent-memory')).toBe('my-app');
+      expect(workspaceNameFromMemoryDir('C:\\Users\\dev\\my-app\\.agent-memory')).toBe('my-app');
+      expect(workspaceNameFromMemoryDir('/repo/custom-mem')).toBe('custom-mem');
+      expect(workspaceNameFromMemoryDir(null)).toBeNull();
     });
   });
 });

@@ -106,8 +106,8 @@ export function BenchmarkScreen({ onFetchBenchmarks }: Props): ReactNode {
               <>
                 Run the harness from the repository root with{' '}
                 <span className="code-inline">npm run benchmark:run</span>. It writes{' '}
-                <span className="code-inline">.agent-memory/benchmark-results.json</span>, which
-                this page reads. Until then there is nothing to evaluate.
+                <span className="code-inline">.comemor/benchmark-results.json</span>, which this
+                page reads. Until then there is nothing to evaluate.
               </>
             }
           />

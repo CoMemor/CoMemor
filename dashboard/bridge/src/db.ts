@@ -295,7 +295,7 @@ export class BridgeStorage {
           try {
             const parsed = JSON.parse(r.data);
             const isVerified = summary
-              ? summary.successCount > 0
+              ? summary.latestOutcome === 'passed'
               : parsed.verification?.status === 'verified_success' ||
                 parsed.verification?.status === 'passed';
             if (isVerified) verifiedCount++;
@@ -530,15 +530,18 @@ export class BridgeStorage {
     approvalId: string,
     decision: 'approve' | 'deny',
     operatorNotes?: string,
-  ): { success: boolean; resolvedAt: string } {
+  ): { success: boolean; resolvedAt: string } | null {
     const resolvedPath = path.join(this.memoryDir, 'approvals-resolved.jsonl');
     const pending = this.getPendingApprovals().find((a) => a.approvalId === approvalId);
+    if (!pending) {
+      return null;
+    }
 
     const record: ResolvedApproval = {
       approvalId,
-      command: pending?.requestedCommand,
+      command: pending.requestedCommand,
       decision,
-      operatorNotes: operatorNotes ?? '',
+      operatorNotes: (operatorNotes ?? '').slice(0, 2000),
       resolvedAt: new Date().toISOString(),
     };
 

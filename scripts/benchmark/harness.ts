@@ -105,7 +105,7 @@ function mean(arr: number[]): number {
 
 async function makeService(label: string): Promise<{ service: MemoryService; dir: string }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `bench-${label}-`));
-  const memoryDir = path.join(dir, '.agent-memory');
+  const memoryDir = path.join(dir, '.comemor');
   const service = new MemoryService({ memoryDir, repositoryId: 'bench-repo' });
   return { service, dir };
 }
@@ -216,7 +216,7 @@ async function runBaseline(
     results.push(await runScenario(service, scenario, baselineTag));
   }
 
-  const storageBytes = getDirSize(path.join(dir, '.agent-memory'));
+  const storageBytes = getDirSize(path.join(dir, '.comemor'));
   service.close();
   fs.rmSync(dir, { recursive: true, force: true });
 
@@ -418,8 +418,8 @@ async function main(): Promise<void> {
     ablations,
   };
 
-  // Write to .agent-memory/benchmark-results.json (served by the dashboard bridge)
-  const outDir = path.join(process.cwd(), '.agent-memory');
+  // Write to .comemor/benchmark-results.json (served by the dashboard bridge)
+  const outDir = path.join(process.cwd(), '.comemor');
   fs.mkdirSync(outDir, { recursive: true });
   const jsonOut = path.join(outDir, 'benchmark-results.json');
   fs.writeFileSync(jsonOut, JSON.stringify(report, null, 2), 'utf8');

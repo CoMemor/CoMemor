@@ -363,7 +363,7 @@ describe('CommandPolicyEngine — approval gate', () => {
     const result = await engine.verifyFix('npx eslint .', false);
     expect(result.status).toBe('pending_approval');
 
-    const pendingPath = path.join(tmpDir, '.agent-memory', 'approvals-pending.jsonl');
+    const pendingPath = path.join(tmpDir, '.comemor', 'approvals-pending.jsonl');
     expect(fs.existsSync(pendingPath)).toBe(true);
     const content = fs.readFileSync(pendingPath, 'utf8').trim();
     const parsed = JSON.parse(content) as {
@@ -386,7 +386,7 @@ describe('CommandPolicyEngine — approval gate', () => {
 
   it('resolves execution when matching approval exists in approvals-resolved.jsonl', () => {
     // Write a resolved approval
-    const memoryDir = path.join(tmpDir, '.agent-memory');
+    const memoryDir = path.join(tmpDir, '.comemor');
     fs.mkdirSync(memoryDir, { recursive: true });
     const approval = {
       approvalId: 'appr_test001',
@@ -407,7 +407,7 @@ describe('CommandPolicyEngine — approval gate', () => {
   });
 
   it('does not approve when approval entry has decision=reject', () => {
-    const memoryDir = path.join(tmpDir, '.agent-memory');
+    const memoryDir = path.join(tmpDir, '.comemor');
     fs.mkdirSync(memoryDir, { recursive: true });
     const approval = {
       approvalId: 'appr_rejected',
@@ -426,7 +426,7 @@ describe('CommandPolicyEngine — approval gate', () => {
   });
 
   it('does not approve when approval entry has decision=deny (dashboard bridge format)', () => {
-    const memoryDir = path.join(tmpDir, '.agent-memory');
+    const memoryDir = path.join(tmpDir, '.comemor');
     fs.mkdirSync(memoryDir, { recursive: true });
     const approval = {
       approvalId: 'appr_denied',
@@ -447,7 +447,7 @@ describe('CommandPolicyEngine — approval gate', () => {
   });
 
   it('recognizes approve records written in Dashboard Bridge format', () => {
-    const memoryDir = path.join(tmpDir, '.agent-memory');
+    const memoryDir = path.join(tmpDir, '.comemor');
     fs.mkdirSync(memoryDir, { recursive: true });
     const approval = {
       approvalId: 'appr_bridge_approved',

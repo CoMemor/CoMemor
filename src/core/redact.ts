@@ -15,29 +15,36 @@
  * - Shannon entropy analysis for high-entropy tokens
  */
 
-const GITHUB_PAT_REGEX = /gh[pousr]_[A-Za-z0-9_]{10,255}/g;
-const OPENAI_KEY_REGEX = /sk-[A-Za-z0-9_-]{20,}/g;
+const GITHUB_PAT_REGEX = /(?:gh[pousr]_[A-Za-z0-9_]{10,255}|github_pat_[A-Za-z0-9_]{22,255})/g;
 const ANTHROPIC_KEY_REGEX = /sk-ant-api03-[A-Za-z0-9_-]{20,}/g;
+const OPENAI_KEY_REGEX = /sk-[A-Za-z0-9_-]{20,}/g;
 const AWS_KEY_REGEX = /(?:A3T[A-Z0-9]|AKIA|AGPA|AIDA|AROA|AIPA|ANPA|ANVA|ASIA)[A-Z0-9]{16}/g;
 const SLACK_TOKEN_REGEX = /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g;
 const HF_TOKEN_REGEX = /\bhf_[A-Za-z0-9]{34,}\b/g;
 const GOOGLE_API_KEY_REGEX = /\bAIza[0-9A-Za-z-_]{35}\b/g;
 const JWT_REGEX = /ey[A-Za-z0-9-_=]+\.ey[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]*/g;
-const PEM_KEY_REGEX = /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g;
+const PEM_KEY_REGEX =
+  /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]+PRIVATE KEY-----|$)/g;
 
-/** Authorization: Bearer <token> */
+/** Authorization / Proxy-Authorization headers (Bearer, Basic, Digest) */
 const BEARER_AUTH_REGEX = /Authorization:\s*Bearer\s+[^\s'"]+/gi;
+const BASIC_DIGEST_AUTH_REGEX = /((?:Proxy-)?Authorization:\s*(?:Basic|Digest)\s+)[^\r\n]+/gi;
 
 /**
- * Key-name-aware secret assignments in environment/command contexts (e.g. DB_PASSWORD="secret", API_KEY=abc).
+ * Key-name-aware secret assignments in environment/command contexts (e.g. DB_PASSWORD="secret", API_KEY=abc, DB_SECRET_KEY=xyz).
  * Negative lookahead prevents false-positives on non-secret config keys
  * such as TOKEN_EXPIRY, PASSWORD_MIN_LENGTH, SECRET_FILE, etc.
  */
 const ENV_SECRET_ASSIGNMENT_REGEX =
-  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[^\r\n])*\3|[^\s\r\n]+)/gim;
+  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?:_(?:KEY|VALUE|VAL|HASH|STR|PASS|SECRET|TOKEN|DATA|PROD|DEV|STAGING|V\d+))*(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[^\r\n])*\3|[^\s\r\n]+)/gim;
+
+/** JSON credential fields such as {"password": "secret", "apiKey": "xyz"} */
+const JSON_SECRET_FIELD_REGEX =
+  /("(?:password|passwd|secret|token|access_?token|refresh_?token|id_?token|api_?key|client_?secret|private_?key|auth_?token)"\s*:\s*")([^"\r\n]+)(")/gi;
 
 /** Database and service connection strings with credentials (postgres, mysql, mongodb, redis, etc.) */
-const URI_CREDENTIALS_REGEX = /((?:[a-zA-Z+]+):\/\/)[^\s:@]+:[^\s:@]+(@[^\s'"]+)/g;
+const URI_CREDENTIALS_REGEX =
+  /((?:[a-zA-Z][a-zA-Z0-9+.-]*):\/\/)[^\s:@/'"]+:[^\s/'"]+(@[^\s/'":]+)/g;
 
 /**
  * Calculates Shannon entropy: H(X) = -sum(P(x) * log2(P(x)))
@@ -68,14 +75,16 @@ export function redactSensitiveData(text: string): string {
   // Tier 1: Known structured secret patterns
   sanitized = sanitized.replace(PEM_KEY_REGEX, '[REDACTED_PRIVATE_KEY]');
   sanitized = sanitized.replace(GITHUB_PAT_REGEX, '[REDACTED_GITHUB_TOKEN]');
-  sanitized = sanitized.replace(OPENAI_KEY_REGEX, '[REDACTED_API_KEY]');
   sanitized = sanitized.replace(ANTHROPIC_KEY_REGEX, '[REDACTED_API_KEY]');
+  sanitized = sanitized.replace(OPENAI_KEY_REGEX, '[REDACTED_API_KEY]');
   sanitized = sanitized.replace(AWS_KEY_REGEX, '[REDACTED_AWS_KEY]');
   sanitized = sanitized.replace(SLACK_TOKEN_REGEX, '[REDACTED_SLACK_TOKEN]');
   sanitized = sanitized.replace(HF_TOKEN_REGEX, '[REDACTED_HF_TOKEN]');
   sanitized = sanitized.replace(GOOGLE_API_KEY_REGEX, '[REDACTED_GOOGLE_KEY]');
   sanitized = sanitized.replace(BEARER_AUTH_REGEX, 'Authorization: Bearer [REDACTED_BEARER_TOKEN]');
+  sanitized = sanitized.replace(BASIC_DIGEST_AUTH_REGEX, '$1[REDACTED_AUTH_HEADER]');
   sanitized = sanitized.replace(ENV_SECRET_ASSIGNMENT_REGEX, '$1$2[REDACTED_ENV_SECRET]');
+  sanitized = sanitized.replace(JSON_SECRET_FIELD_REGEX, '$1[REDACTED_JSON_SECRET]$3');
   sanitized = sanitized.replace(URI_CREDENTIALS_REGEX, '$1[REDACTED_CREDENTIALS]$2');
   sanitized = sanitized.replace(JWT_REGEX, '[REDACTED_JWT]');
 

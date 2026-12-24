@@ -16,10 +16,14 @@ export function extractCommandFamily(command: string): string {
   if (!command) return 'unknown';
 
   const trimmed = command.trim();
-  const parts = trimmed.split(/\s+/);
-  if (parts.length === 0 || !parts[0]) return 'unknown';
+  const match = /^(?:"([^"]+)"|'([^']+)'|(\S+))\s*(.*)$/.exec(trimmed);
+  const rawBin = match?.[1] ?? match?.[2] ?? match?.[3] ?? '';
+  if (!rawBin) return 'unknown';
 
-  let bin = parts[0].toLowerCase();
+  const rest = (match?.[4] ?? '').trim();
+  const parts = rest.length > 0 ? [rawBin, ...rest.split(/\s+/)] : [rawBin];
+
+  let bin = rawBin.toLowerCase();
   // Strip path if given as /usr/bin/npm or .\bin\cargo.exe
   bin = bin.replace(/^.*[\\/]/, '').replace(/\.(exe|cmd|bat|sh)$/i, '');
 

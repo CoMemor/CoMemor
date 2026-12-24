@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
 import { redactSensitiveData } from '../core/redact.js';
+import { resolveDefaultMemoryDir } from '../core/memoryDir.js';
 import { appendLockedJsonlSync } from '../storage/jsonl.js';
 import type { Risk, VerifyFixOutput } from '../types.js';
 
@@ -116,7 +117,13 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'npm':
-      if (sub === 'install' || sub === 'i' || sub === 'ci') {
+      if (sub === 'x') {
+        risk = 'high';
+        reasons.push(
+          `'npm x' downloads and executes remote packages without prior install verification. ` +
+            `Review the package source before running.`,
+        );
+      } else if (sub === 'install' || sub === 'i' || sub === 'ci') {
         risk = 'medium';
         reasons.push(
           `'npm install' executes package lifecycle scripts (preinstall, install, postinstall) ` +
@@ -128,11 +135,22 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
           `'npm run' executes repository-controlled project scripts defined in package.json. ` +
             `The script content is not inspected by this policy engine.`,
         );
+      } else if (sub === 'pkg' && args[1]?.toLowerCase() === 'set') {
+        risk = 'medium';
+        reasons.push(
+          `'npm pkg set' modifies package.json fields including scripts and lifecycle hooks.`,
+        );
       }
       break;
 
     case 'pnpm':
-      if (sub === 'install' || sub === 'i' || sub === 'add') {
+      if (sub === 'dlx') {
+        risk = 'high';
+        reasons.push(
+          `'pnpm dlx' downloads and executes remote packages without prior install verification. ` +
+            `Review the package source before running.`,
+        );
+      } else if (sub === 'install' || sub === 'i' || sub === 'add') {
         risk = 'medium';
         reasons.push(
           `'pnpm install/add' executes package lifecycle scripts controlled by package authors.`,
@@ -144,24 +162,36 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'yarn':
-      if (sub === 'add' || sub === 'install') {
+      if (sub === 'dlx') {
+        risk = 'high';
+        reasons.push(
+          `'yarn dlx' downloads and executes remote packages without prior install verification. ` +
+            `Review the package source before running.`,
+        );
+      } else if (sub === 'add' || sub === 'install') {
         risk = 'medium';
         reasons.push(
           `'yarn add/install' executes package lifecycle scripts controlled by package authors.`,
         );
-      } else if (sub === 'run') {
+      } else if (sub === 'run' || sub === 'exec') {
         risk = 'medium';
         reasons.push(`'yarn run' executes repository-controlled project scripts.`);
       }
       break;
 
     case 'bun':
-      if (sub === 'add' || sub === 'install') {
+      if (sub === 'x') {
+        risk = 'high';
+        reasons.push(
+          `'bun x' downloads and executes remote packages without prior install verification. ` +
+            `Review the package source before running.`,
+        );
+      } else if (sub === 'add' || sub === 'install') {
         risk = 'medium';
         reasons.push(
           `'bun add/install' executes package lifecycle scripts controlled by package authors.`,
         );
-      } else if (sub === 'run') {
+      } else if (sub === 'run' || sub === 'exec') {
         risk = 'medium';
         reasons.push(`'bun run' executes repository-controlled project scripts.`);
       }
@@ -175,7 +205,7 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
         reasons.push(
           `Invoking a Python script file executes arbitrary code at the discretion of that script's author.`,
         );
-      } else if (args.includes('-m')) {
+      } else if (args.some((a) => a === '-m' || (/^-[a-zA-Z]*m/.test(a) && !a.startsWith('--')))) {
         risk = 'medium';
         reasons.push(
           `'python -m <module>' executes a Python module that may perform arbitrary operations.`,
@@ -189,6 +219,11 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
         reasons.push(
           `'go run' compiles and immediately executes Go source files. ` +
             `The compiled program may perform arbitrary operations.`,
+        );
+      } else if (sub === 'test' && args.some((a) => a === '-exec' || a.startsWith('-exec='))) {
+        risk = 'high';
+        reasons.push(
+          `'go test -exec' invokes an arbitrary executable to run compiled test binaries.`,
         );
       }
       break;
@@ -324,6 +359,11 @@ export function isOutsideWorkspace(workspaceRoot: string, candidate: string): bo
   }
 
   if (rootIsWin) {
+    // Reject all Windows drive-relative paths (e.g. `C:secret.txt` or `D:secret.txt`)
+    // because they resolve against the process's per-drive CWD, not necessarily workspaceRoot.
+    if (isWindowsDriveRelativePath(candidate) && !isWindowsDrivePath(candidate)) {
+      return true;
+    }
     const normRoot = path.win32.resolve(workspaceRoot);
     if (candIsWin && candidate.charAt(0).toLowerCase() !== normRoot.charAt(0).toLowerCase()) {
       return true;
@@ -331,14 +371,14 @@ export function isOutsideWorkspace(workspaceRoot: string, candidate: string): bo
     const normCand = candidate.replace(/\//g, '\\');
     const resolved = path.win32.resolve(normRoot, normCand);
     const relative = path.win32.relative(normRoot.toLowerCase(), resolved.toLowerCase());
-    return relative.startsWith('..') || path.win32.isAbsolute(relative);
+    return relative === '..' || relative.startsWith('..\\') || path.win32.isAbsolute(relative);
   }
 
   const normRoot = path.posix.resolve(workspaceRoot);
   const normCand = candidate.replace(/\\/g, '/');
   const resolved = path.posix.resolve(normRoot, normCand);
   const relative = path.posix.relative(normRoot, resolved);
-  return relative.startsWith('..') || path.posix.isAbsolute(relative);
+  return relative === '..' || relative.startsWith('../') || path.posix.isAbsolute(relative);
 }
 
 /**
@@ -364,7 +404,8 @@ export class CommandPolicyEngine {
 
   constructor(workspaceRoot: string, memoryDir?: string) {
     this.workspaceRoot = path.resolve(workspaceRoot);
-    this.memoryDir = memoryDir ?? path.join(this.workspaceRoot, '.agent-memory');
+    this.memoryDir =
+      memoryDir ?? resolveDefaultMemoryDir(this.workspaceRoot, { migrate: false }).memoryDir;
   }
 
   /**
@@ -443,41 +484,125 @@ export class CommandPolicyEngine {
       };
     }
 
-    // 4. Reject inline code execution flags (-c, -e, --eval)
+    // 3b. Reject path-like binary invocations resolving outside the workspace (e.g. /tmp/evil/npm, \\host\share\npm.exe)
+    if (
+      isPathLikeArgument(this.workspaceRoot, rawBinary) &&
+      isOutsideWorkspace(this.workspaceRoot, rawBinary)
+    ) {
+      return {
+        allowed: false,
+        reason: `Workspace escape attempt detected in binary path: '${rawBinary}' (resolves outside workspace root)`,
+        risk: 'high',
+        riskReasons: [
+          `Binary path '${rawBinary}' resolves outside the workspace root. Path traversal is prohibited.`,
+        ],
+      };
+    }
+
+    // 4. Reject inline code execution, stdin execution, and preload flags before `--`
+    const doubleDashIdx = args.indexOf('--');
+    const optionArgs = doubleDashIdx === -1 ? args : args.slice(0, doubleDashIdx);
+
     if (['python', 'python3', 'python2'].includes(binary)) {
-      if (args.some((arg) => arg === '-c' || arg.startsWith('-c='))) {
-        return {
-          allowed: false,
-          reason: `Inline code execution flag (-c) is prohibited for ${binary}`,
-          risk: 'high',
-          riskReasons: [`'${binary} -c' executes arbitrary inline code. Strictly prohibited.`],
-        };
+      for (const arg of optionArgs) {
+        if (arg === '-') {
+          return {
+            allowed: false,
+            reason: `Stdin script execution ('-') is prohibited for ${binary}`,
+            risk: 'high',
+            riskReasons: [
+              `'${binary} -' executes arbitrary code read from stdin. Strictly prohibited.`,
+            ],
+          };
+        }
+        if (arg === '-c' || arg.startsWith('-c=') || (/^-c./.test(arg) && !arg.startsWith('--'))) {
+          return {
+            allowed: false,
+            reason: `Inline code execution flag (-c) is prohibited for ${binary}`,
+            risk: 'high',
+            riskReasons: [`'${binary} -c' executes arbitrary inline code. Strictly prohibited.`],
+          };
+        }
+        if (/^-[a-zA-Z]+$/.test(arg)) {
+          const flags = arg.slice(1);
+          for (const ch of flags) {
+            if (ch === 'm' || ch === 'W' || ch === 'X' || ch === 'Q') {
+              break; // Remaining chars belong to this option's value
+            }
+            if (ch === 'c') {
+              return {
+                allowed: false,
+                reason: `Inline code execution flag (-c) in option cluster '${arg}' is prohibited for ${binary}`,
+                risk: 'high',
+                riskReasons: [
+                  `'${binary} ${arg}' executes arbitrary inline code. Strictly prohibited.`,
+                ],
+              };
+            }
+          }
+        }
       }
     }
     if (['node', 'bun', 'bunx'].includes(binary)) {
-      if (
-        args.some(
-          (arg) =>
-            arg === '-e' || arg === '--eval' || arg.startsWith('-e=') || arg.startsWith('--eval='),
-        )
-      ) {
-        return {
-          allowed: false,
-          reason: `Inline code evaluation flag (-e/--eval) is prohibited for ${binary}`,
-          risk: 'high',
-          riskReasons: [
-            `'${binary} -e/--eval' executes arbitrary inline code. Strictly prohibited.`,
-          ],
-        };
+      for (const arg of optionArgs) {
+        const isEval =
+          arg === '-e' ||
+          arg === '--eval' ||
+          arg.startsWith('--eval=') ||
+          (!arg.startsWith('--') &&
+            (arg.startsWith('-e') || (/^-[a-zA-Z]+$/.test(arg) && arg.slice(1).includes('e'))));
+        if (isEval) {
+          return {
+            allowed: false,
+            reason: `Inline code evaluation flag (-e/--eval) is prohibited for ${binary}`,
+            risk: 'high',
+            riskReasons: [
+              `'${binary} ${arg}' executes arbitrary inline code. Strictly prohibited.`,
+            ],
+          };
+        }
+        const isPrint =
+          arg === '-p' ||
+          arg === '--print' ||
+          arg.startsWith('--print=') ||
+          (!arg.startsWith('--') &&
+            (arg.startsWith('-p') || (/^-[a-zA-Z]+$/.test(arg) && arg.slice(1).includes('p'))));
+        if (isPrint) {
+          return {
+            allowed: false,
+            reason: `Inline code evaluation flag (-p/--print) is prohibited for ${binary}`,
+            risk: 'high',
+            riskReasons: [
+              `'${binary} ${arg}' executes arbitrary inline code. Strictly prohibited.`,
+            ],
+          };
+        }
+        const isPreload =
+          arg === '-r' ||
+          arg === '--preload' ||
+          arg.startsWith('--preload=') ||
+          (!arg.startsWith('--') && /^-[r]/.test(arg));
+        if (isPreload) {
+          return {
+            allowed: false,
+            reason: `Module preload flag (-r/--preload) is prohibited for ${binary}`,
+            risk: 'high',
+            riskReasons: [
+              `'${binary} ${arg}' preloads arbitrary code before execution. Strictly prohibited.`,
+            ],
+          };
+        }
       }
     }
 
-    // 5. Reject unvetted remote downloads and URLs
+    // 5. Reject unvetted remote downloads, URLs, and VCS shorthand specs
     for (const arg of args) {
       if (
         /^(?:https?|ftp|git|ssh):\/\//i.test(arg) ||
         arg.includes('://') ||
-        /\b(?:https?|ftp):\/\//i.test(arg)
+        /\b(?:https?|ftp):\/\//i.test(arg) ||
+        /^(?:github|gitlab|bitbucket|gist):/i.test(arg) ||
+        /^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+:[^\s]+/.test(arg)
       ) {
         return {
           allowed: false,
@@ -488,15 +613,38 @@ export class CommandPolicyEngine {
       }
     }
 
-    // 6. Path containment checks on all arguments
+    // 6. Shell expansion & path containment checks on all arguments
     for (const arg of args) {
       const candidates = arg.includes('=') ? [arg.slice(arg.indexOf('=') + 1)] : [arg];
       for (const cand of candidates) {
+        // Reject home-directory and shell variable expansion vectors
+        if (
+          /^~(?:[\\/]|$|[a-zA-Z0-9_.-]+[\\/])/.test(cand) ||
+          /\$[A-Za-z_{]/.test(cand) ||
+          /%[A-Za-z_][A-Za-z0-9_]*%/.test(cand)
+        ) {
+          return {
+            allowed: false,
+            reason: `Workspace escape attempt detected in argument: '${arg}' (shell or home-directory expansion is prohibited)`,
+            risk: 'high',
+            riskReasons: [
+              `Argument '${arg}' uses shell variable or home-directory expansion that cannot be verified within workspace root.`,
+            ],
+          };
+        }
+
         if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
 
-        const isPathLike = isPathLikeArgument(this.workspaceRoot, cand);
+        // Also inspect attached short-flag paths such as `-p/etc/passwd` or `-C../out`
+        const attachedFlagMatch = !cand.startsWith('--') ? /^-[a-zA-Z](.+)$/.exec(cand) : null;
+        const pathCand =
+          attachedFlagMatch?.[1] && isPathLikeArgument(this.workspaceRoot, attachedFlagMatch[1])
+            ? attachedFlagMatch[1]
+            : cand;
 
-        if (isPathLike && isOutsideWorkspace(this.workspaceRoot, cand)) {
+        const isPathLike = isPathLikeArgument(this.workspaceRoot, pathCand);
+
+        if (isPathLike && isOutsideWorkspace(this.workspaceRoot, pathCand)) {
           return {
             allowed: false,
             reason: `Workspace escape attempt detected in argument: '${arg}' (resolves outside workspace root)`,
@@ -555,7 +703,7 @@ export class CommandPolicyEngine {
           }
 
           const commandMatches = record.command.trim() === commandString.trim();
-          const idMatches = approvalId ? record.approvalId === approvalId : true;
+          const idMatches = approvalId !== undefined ? record.approvalId === approvalId : true;
           if (commandMatches && idMatches) {
             latestDecision = record.decision;
           }
@@ -568,12 +716,10 @@ export class CommandPolicyEngine {
     } catch {
       return false;
     }
-
-    return false;
   }
 
   /**
-   * Queues an approval request in .agent-memory/approvals-pending.jsonl.
+   * Queues an approval request in .comemor/approvals-pending.jsonl.
    * Redacts sensitive data before writing.
    */
   queueApproval(

@@ -4,7 +4,7 @@
 
 /**
  * Log tailing utility for Server-Sent Events (SSE) live feed.
- * Watches .agent-memory/logs.jsonl and streams structured JSON events.
+ * Watches .comemor/logs.jsonl (or legacy .agent-memory/logs.jsonl) and streams structured JSON events.
  */
 
 import fs from 'node:fs';

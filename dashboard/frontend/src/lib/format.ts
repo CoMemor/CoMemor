@@ -70,7 +70,7 @@ export function shortHash(hash: string | null | undefined, length = 12): string 
 }
 
 /**
- * The bridge reports the .agent-memory directory. The workspace is its parent folder.
+ * The bridge reports the .comemor (or legacy .agent-memory) directory. The workspace is its parent folder.
  * Works for POSIX and Windows separators. Returns null when the path is unusable.
  */
 export function workspaceNameFromMemoryDir(memoryDir: string | null | undefined): string | null {
@@ -78,7 +78,9 @@ export function workspaceNameFromMemoryDir(memoryDir: string | null | undefined)
   const parts = memoryDir.split(/[\\/]+/).filter(Boolean);
   if (parts.length === 0) return null;
   const last = parts[parts.length - 1] ?? '';
-  if (last === '.agent-memory' && parts.length >= 2) return parts[parts.length - 2] ?? null;
+  if ((last === '.comemor' || last === '.agent-memory') && parts.length >= 2) {
+    return parts[parts.length - 2] ?? null;
+  }
   return last;
 }
 

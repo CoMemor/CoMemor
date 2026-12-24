@@ -22,7 +22,12 @@ describe('Startup Environment Validation', () => {
 
   it('succeeds with default environment values', () => {
     const config = validateStartupEnvironment({});
-    expect(config.memoryDir).toBe(path.join(process.cwd(), '.agent-memory'));
+    const expectedDefault = fs.existsSync(path.join(process.cwd(), '.comemor'))
+      ? path.join(process.cwd(), '.comemor')
+      : fs.existsSync(path.join(process.cwd(), '.agent-memory'))
+        ? path.join(process.cwd(), '.agent-memory')
+        : path.join(process.cwd(), '.comemor');
+    expect(config.memoryDir).toBe(expectedDefault);
     expect(config.repositoryId).toBe(path.basename(process.cwd()));
   });
 

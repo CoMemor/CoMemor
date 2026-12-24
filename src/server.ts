@@ -11,7 +11,7 @@
  * Note: The 2026-07-28 specification requires SDK v2+. Migration tracked separately.
  *
  * CRITICAL INVARIANT: stdout carries JSON-RPC framing only.
- * All CLI presentation, banners, and diagnostics go to stderr (and .agent-memory/logs.jsonl).
+ * All CLI presentation, banners, and diagnostics go to stderr (and .comemor/logs.jsonl).
  */
 
 import './core/warningFilter.js';
@@ -31,6 +31,7 @@ import {
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { MemoryService } from './core/memoryService.js';
+import { resolveDefaultMemoryDir } from './core/memoryDir.js';
 import { createMemoryLogger, type MemoryLogger } from './core/logger.js';
 import { parseCliArgs, formatHelpText, loadPackageVersion, type CliOptions } from './cli/args.js';
 import {
@@ -102,7 +103,12 @@ export function checkNodeVersion(
 
 export function validateStartupEnvironment(
   env: NodeJS.ProcessEnv = process.env,
-  opts?: { exitOnError?: boolean; stderrWrite?: (msg: string) => void; nodeVersion?: string },
+  opts?: {
+    exitOnError?: boolean;
+    stderrWrite?: (msg: string) => void;
+    nodeVersion?: string;
+    migrateLegacyDir?: boolean;
+  },
 ): StartupConfig {
   const exitOnError = opts?.exitOnError ?? false;
   const stderrWrite = opts?.stderrWrite ?? ((msg: string) => process.stderr.write(msg));
@@ -145,7 +151,19 @@ export function validateStartupEnvironment(
 
   const memoryDir = memDirRaw
     ? path.resolve(memDirRaw.trim())
-    : path.join(process.cwd(), '.agent-memory');
+    : resolveDefaultMemoryDir(process.cwd(), {
+        migrate: opts?.migrateLegacyDir ?? false,
+        warn: (msg) => {
+          stderrWrite(
+            JSON.stringify({
+              level: 'info',
+              event: 'legacy_memory_dir_notice',
+              message: msg,
+              timestamp: new Date().toISOString(),
+            }) + '\n',
+          );
+        },
+      }).memoryDir;
 
   if (fs.existsSync(memoryDir)) {
     try {
@@ -210,7 +228,8 @@ function ensureRuntime(
     } catch {
       resolved = {
         memoryDir: path.resolve(
-          process.env.AGENT_MEMORY_DIR ?? path.join(process.cwd(), '.agent-memory'),
+          process.env.AGENT_MEMORY_DIR ??
+            resolveDefaultMemoryDir(process.cwd(), { migrate: false }).memoryDir,
         ),
         repositoryId: (
           (process.env.AGENT_MEMORY_REPO ?? path.basename(process.cwd())) ||
@@ -301,15 +320,17 @@ Follow every step in order. Never skip step 3 (redaction) or step 6 (user approv
    remain with the host IDE or agent under its own confirmation mechanism.
 
    When the agent calls \`verify_fix\` with \`dryRun: false\`, the server logs the proposal to
-   \`.agent-memory/approvals-pending.jsonl\` for operator audit and returns \`pending_approval\`.
+   \`.comemor/approvals-pending.jsonl\` for operator audit and returns \`pending_approval\`.
    That JSONL entry is an audit record, not an execution authorization. Actual execution
    must be initiated separately by the host agent or IDE after the user has reviewed and
    approved the proposed command.
 
 7. **Record the outcome**
-   After the host agent runs the fix and the user confirms it succeeded, call \`record_failure\`
-   (or \`record_failure\` with \`supersedesId\`) to persist the verified fix. The Wilson-score
-   confidence will update automatically as outcomes accumulate.
+   After the host agent runs the fix and the user confirms it succeeded, call
+   \`record_verification_outcome\` with a fresh \`attemptId\`, \`recordId\`, \`outcome\`
+   (\`passed\` or \`failed\`), and \`method\` (\`host_reported\` or \`human_confirmed\`).
+   The Wilson-score confidence updates automatically from deduplicated outcome events.
+   If the fix itself changed, call \`record_failure\` with \`supersedesId\` to store the new fix.
 
 ## Invariants (never violate)
 - stdout is JSON-RPC framing only. Never write diagnostic output to stdout.
@@ -615,7 +636,16 @@ export async function startServer(argv: string[] = process.argv.slice(2)): Promi
     config = validateStartupEnvironment(effectiveEnv, {
       exitOnError: false,
       stderrWrite: silentStderrWrite,
+      migrateLegacyDir: false,
     });
+    if (cli.memoryDir === undefined && effectiveEnv.AGENT_MEMORY_DIR === undefined) {
+      config.memoryDir = resolveDefaultMemoryDir(process.cwd(), {
+        migrate: true,
+        warn: (msg) => {
+          process.stderr.write(`CoMemor: ${msg}\n`);
+        },
+      }).memoryDir;
+    }
   } catch (err: unknown) {
     const rawMsg = err instanceof Error ? err.message : String(err);
     const cleanMsg = rawMsg.replace(/^\[startup_validation_failed\]\s*/, '');

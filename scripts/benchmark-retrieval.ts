@@ -19,7 +19,7 @@ interface BenchmarkMetrics {
 
 async function benchmarkScale(scale: number): Promise<BenchmarkMetrics> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `bench-${String(scale)}-`));
-  const memoryDir = path.join(tmpDir, '.agent-memory');
+  const memoryDir = path.join(tmpDir, '.comemor');
   fs.mkdirSync(memoryDir, { recursive: true });
 
   const service = new MemoryService({

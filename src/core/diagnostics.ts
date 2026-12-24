@@ -207,7 +207,7 @@ function baseName(filePath: string): string {
  */
 export function buildFts5Query(signals: DiagnosticSignals): string | null {
   const tokens = signals.ftsQueryTokens
-    .map((t) => t.replace(/"/g, '').trim())
+    .map((t) => t.replace(/["\0]/g, '').trim())
     .filter((t) => t.length > 1);
   if (tokens.length === 0) return null;
   return tokens.map((t) => `"${t}"`).join(' OR ');

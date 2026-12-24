@@ -201,7 +201,7 @@ export interface BenchmarkData {
 }
 
 /**
- * Shape written by scripts/benchmark/harness.ts to .agent-memory/benchmark-results.json
+ * Shape written by scripts/benchmark/harness.ts to .comemor/benchmark-results.json
  * (served by GET /api/benchmark).
  */
 export interface BenchmarkReport {

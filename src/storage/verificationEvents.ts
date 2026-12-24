@@ -64,6 +64,13 @@ export class VerificationEventStore {
     const line = JSON.stringify(event) + '\n';
 
     const operation = async () => {
+      const dir = path.dirname(resolved);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      if (!fs.existsSync(resolved)) {
+        fs.writeFileSync(resolved, '', { encoding: 'utf8', flag: 'a' });
+      }
       const release = await lock(resolved, {
         retries: {
           retries: LOCK_RETRIES,
@@ -84,6 +91,67 @@ export class VerificationEventStore {
     const next = queue.then(operation, operation);
     setEventFileQueue(resolved, next);
     return next;
+  }
+
+  /**
+   * Atomically checks idempotency for `event.attemptId` and appends only when new,
+   * eliminating TOCTOU races across concurrent callers in the same or separate processes.
+   */
+  async appendIfNew(
+    event: VerificationEvent,
+  ): Promise<{ status: 'recorded' | 'duplicate' | 'conflict'; allEvents: VerificationEvent[] }> {
+    const resolved = this.eventsPath;
+    const line = JSON.stringify(event) + '\n';
+    let result: { status: 'recorded' | 'duplicate' | 'conflict'; allEvents: VerificationEvent[] } =
+      {
+        status: 'recorded',
+        allEvents: [],
+      };
+
+    const operation = async () => {
+      const dir = path.dirname(resolved);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      if (!fs.existsSync(resolved)) {
+        fs.writeFileSync(resolved, '', { encoding: 'utf8', flag: 'a' });
+      }
+      const release = await lock(resolved, {
+        retries: {
+          retries: LOCK_RETRIES,
+          minTimeout: LOCK_RETRY_WAIT_MS,
+          factor: 1.5,
+        },
+        stale: LOCK_STALE_MS,
+        realpath: false,
+      });
+      try {
+        const existing = this.readAllSync();
+        const prior = existing.find((e) => e.attemptId === event.attemptId);
+        if (prior) {
+          if (
+            prior.recordId === event.recordId &&
+            prior.outcome === event.outcome &&
+            prior.method === event.method
+          ) {
+            result = { status: 'duplicate', allEvents: existing };
+            return;
+          }
+          result = { status: 'conflict', allEvents: existing };
+          return;
+        }
+        await fs.promises.appendFile(resolved, line, { encoding: 'utf8' });
+        result = { status: 'recorded', allEvents: [...existing, event] };
+      } finally {
+        await release();
+      }
+    };
+
+    const queue = getEventFileQueue(resolved);
+    const next = queue.then(operation, operation);
+    setEventFileQueue(resolved, next);
+    await next;
+    return result;
   }
 
   /**

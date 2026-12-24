@@ -87,7 +87,7 @@ function percentile(sorted: number[], p: number): number {
 
 async function runBenchmarkForScale(scale: number): Promise<BenchmarkResult> {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `bench-scale-${String(scale)}-`));
-  const memoryDir = path.join(tmpDir, '.agent-memory');
+  const memoryDir = path.join(tmpDir, '.comemor');
   fs.mkdirSync(memoryDir, { recursive: true });
 
   const jsonlPath = path.join(memoryDir, 'records.jsonl');

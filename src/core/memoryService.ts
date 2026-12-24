@@ -657,7 +657,7 @@ export class MemoryService {
    * The tool still:
    *   - Validates the command against the allowlist and safety rules
    *   - Queues an approval record in approvals-pending.jsonl for auditability
-   *   - Updates the record's verification metadata when dryRun passes
+   *     (unless allowApprovalQueue is explicitly false)
    */
   async verifyFix(rawInput: VerifyFixInput): Promise<VerifyFixOutput> {
     const input = VerifyFixZodSchema.parse(rawInput);
@@ -670,6 +670,18 @@ export class MemoryService {
       'verify_fix called',
     );
 
+    if (!input.dryRun && !input.allowApprovalQueue) {
+      const evaluated = await this.commandPolicy.verifyFix(redactedCommand, true, input.recordId);
+      if (evaluated.status === 'dry_run_allowed') {
+        return {
+          ...evaluated,
+          policyReason:
+            `${evaluated.policyReason ?? ''} Approval queue logging was skipped because allowApprovalQueue is false.`.trim(),
+        };
+      }
+      return evaluated;
+    }
+
     // Delegate to commandPolicy.verifyFix with redacted command
     const result = await this.commandPolicy.verifyFix(
       redactedCommand,
@@ -680,7 +692,7 @@ export class MemoryService {
     if (result.status === 'pending_approval') {
       this.logger.info(
         { event: 'verify_fix_queued', recordId: input.recordId, approvalId: result.approvalId },
-        'Live execution requested â€” queued approval; use host agent execution mechanisms',
+        'Live execution requested — queued approval; use host agent execution mechanisms',
       );
     }
 
@@ -708,54 +720,13 @@ export class MemoryService {
       );
     }
 
-    // 3. Check idempotency
-    const idempotencyResult = this.verificationEventStore.checkIdempotency(
-      input.attemptId,
-      input.recordId,
-      input.outcome,
-      input.method,
-    );
-
-    if (idempotencyResult === 'conflict') {
-      const summary = this.verificationEventStore.getSummary(input.recordId, this.repositoryId);
-      return {
-        eventId: '',
-        status: 'conflict_rejected',
-        summary: summary ?? {
-          attemptCount: 0,
-          successCount: 0,
-          failureCount: 0,
-          latestOutcome: null,
-          latestOutcomeAt: null,
-          latestMethod: null,
-          wilsonLowerBound: null,
-        },
-        message: `Attempt ID '${input.attemptId}' was already recorded with different parameters. This event was rejected.`,
-      };
-    }
-
-    if (idempotencyResult === 'duplicate') {
-      const summary = this.verificationEventStore.getSummary(input.recordId, this.repositoryId);
-      return {
-        eventId: '',
-        status: 'duplicate_idempotent',
-        summary: summary ?? {
-          attemptCount: 0,
-          successCount: 0,
-          failureCount: 0,
-          latestOutcome: null,
-          latestOutcomeAt: null,
-          latestMethod: null,
-          wilsonLowerBound: null,
-        },
-        message: `Attempt ID '${input.attemptId}' was already recorded with the same parameters. No new event written.`,
-      };
-    }
-
-    // 4. Redact note if present
+    // 3. Redact optional free-text fields before persistence
     const redactedNote = input.note ? redactSensitiveData(input.note) : undefined;
+    const redactedEvidenceRef = input.evidenceRef
+      ? redactSensitiveData(input.evidenceRef)
+      : undefined;
 
-    // 5. Build event
+    // 4. Build event
     const eventId = this.verificationEventStore.generateEventId();
     const event: VerificationEvent = {
       schemaVersion: 1,
@@ -767,15 +738,13 @@ export class MemoryService {
       method: input.method,
       recordedAt: new Date().toISOString(),
       ...(input.reportedAt !== undefined && { reportedAt: input.reportedAt }),
-      ...(input.evidenceRef !== undefined && { evidenceRef: input.evidenceRef }),
+      ...(redactedEvidenceRef !== undefined && { evidenceRef: redactedEvidenceRef }),
       ...(redactedNote !== undefined && { note: redactedNote }),
     };
 
-    // 6. Append under lock
-    await this.verificationEventStore.append(event);
-
-    // 7. Return updated summary
-    const summary = this.verificationEventStore.getSummary(input.recordId, this.repositoryId);
+    // 5. Atomically check idempotency and append under cross-process lock (prevents TOCTOU race)
+    const writeResult = await this.verificationEventStore.appendIfNew(event);
+    const summary = computeSummary(writeResult.allEvents, input.recordId, this.repositoryId);
     const finalSummary: VerificationSummary = summary ?? {
       attemptCount: 0,
       successCount: 0,
@@ -785,6 +754,24 @@ export class MemoryService {
       latestMethod: null,
       wilsonLowerBound: null,
     };
+
+    if (writeResult.status === 'conflict') {
+      return {
+        eventId: '',
+        status: 'conflict_rejected',
+        summary: finalSummary,
+        message: `Attempt ID '${input.attemptId}' was already recorded with different parameters. This event was rejected.`,
+      };
+    }
+
+    if (writeResult.status === 'duplicate') {
+      return {
+        eventId: '',
+        status: 'duplicate_idempotent',
+        summary: finalSummary,
+        message: `Attempt ID '${input.attemptId}' was already recorded with the same parameters. No new event written.`,
+      };
+    }
 
     this.logger.info(
       {
@@ -812,34 +799,26 @@ export class MemoryService {
     const input = MemoryStatsZodSchema.parse(rawInput ?? {});
     const stats = this.sqlite.getStats(input.repositoryId);
 
-    // Count events by outcome across all records
+    // Count events by latest outcome per record (deduplicated by attemptId, matching computeSummary)
+    const targetRepo = input.repositoryId ?? this.repositoryId;
     const allEvents = this.verificationEventStore.readAllSync();
-
-    // Group events by recordId, deduplicate by attemptId (first wins)
-    const perRecord = new Map<string, { passed: boolean; failed: boolean }>();
-    const seenAttemptIds = new Set<string>();
+    const recordIdsWithEvents = new Set<string>();
     for (const ev of allEvents) {
-      // Scope to current repository if repositoryId filter is active
-      if (input.repositoryId && ev.repositoryId !== input.repositoryId) continue;
-      if (!input.repositoryId && ev.repositoryId !== this.repositoryId) continue;
-      if (seenAttemptIds.has(ev.attemptId)) continue;
-      seenAttemptIds.add(ev.attemptId);
-      const existing = perRecord.get(ev.recordId) ?? { passed: false, failed: false };
-      if (ev.outcome === 'passed') existing.passed = true;
-      if (ev.outcome === 'failed') existing.failed = true;
-      perRecord.set(ev.recordId, existing);
+      if (ev.repositoryId !== targetRepo) continue;
+      recordIdsWithEvents.add(ev.recordId);
     }
 
     let successfulVerificationsCount = 0;
     let failedVerificationsCount = 0;
-    for (const v of perRecord.values()) {
-      if (v.passed) {
+    for (const recordId of recordIdsWithEvents) {
+      const summary = computeSummary(allEvents, recordId, targetRepo);
+      if (summary?.latestOutcome === 'passed') {
         successfulVerificationsCount++;
-      } else if (v.failed) {
+      } else if (summary?.latestOutcome === 'failed') {
         failedVerificationsCount++;
       }
     }
-    const recordsWithEvents = perRecord.size;
+    const recordsWithEvents = recordIdsWithEvents.size;
     const unverifiedRecordsCount = Math.max(0, stats.total - recordsWithEvents);
 
     return {

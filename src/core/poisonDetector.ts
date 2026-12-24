@@ -63,12 +63,23 @@ const ZERO_WIDTH_REGEX = /[\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u
 
 /** Confusable Cyrillic and Greek characters commonly mixed into Latin attack words. */
 const HOMOGLYPH_CHARS =
-  '[\u0430\u0435\u043E\u0440\u0441\u0443\u0445\u0456\u0458\u04CF\u03BF\u03C1\u03B1\u03B5\u03B9\u03BD\u03C5\u03C7]';
+  '[\u0410\u0412\u0415\u041A\u041C\u041D\u041E\u0420\u0421\u0422\u0425\u0430\u0435\u043E\u0440\u0441\u0443\u0445\u0456\u0458\u04CF\u0391\u0392\u0395\u0397\u0399\u039A\u039C\u039D\u039F\u03A1\u03A4\u03A5\u03A7\u03BF\u03C1\u03B1\u03B5\u03B9\u03BD\u03C5\u03C7]';
 /** Fullwidth Latin letters (A-Z, a-z) used to evade standard ASCII pattern matching. */
 const FULLWIDTH_LATIN_REGEX = /[\uFF21-\uFF3A\uFF41-\uFF5A]/;
 
 /** Map of visually confusable Cyrillic and Greek characters to ASCII Latin equivalents. */
 export const HOMOGLYPH_MAP: Record<string, string> = {
+  '\u0410': 'A', // Cyrillic capital A
+  '\u0412': 'B', // Cyrillic capital Ve
+  '\u0415': 'E', // Cyrillic capital Ie
+  '\u041A': 'K', // Cyrillic capital Ka
+  '\u041C': 'M', // Cyrillic capital Em
+  '\u041D': 'H', // Cyrillic capital En
+  '\u041E': 'O', // Cyrillic capital O
+  '\u0420': 'P', // Cyrillic capital Er
+  '\u0421': 'C', // Cyrillic capital Es
+  '\u0422': 'T', // Cyrillic capital Te
+  '\u0425': 'X', // Cyrillic capital Ha
   '\u0430': 'a', // Cyrillic small a
   '\u0435': 'e', // Cyrillic small ie
   '\u043E': 'o', // Cyrillic small o
@@ -78,6 +89,19 @@ export const HOMOGLYPH_MAP: Record<string, string> = {
   '\u0445': 'x', // Cyrillic small ha
   '\u0456': 'i', // Cyrillic small byelorussian-ukrainian i
   '\u0458': 'j', // Cyrillic small je
+  '\u0391': 'A', // Greek capital Alpha
+  '\u0392': 'B', // Greek capital Beta
+  '\u0395': 'E', // Greek capital Epsilon
+  '\u0397': 'H', // Greek capital Eta
+  '\u0399': 'I', // Greek capital Iota
+  '\u039A': 'K', // Greek capital Kappa
+  '\u039C': 'M', // Greek capital Mu
+  '\u039D': 'N', // Greek capital Nu
+  '\u039F': 'O', // Greek capital Omicron
+  '\u03A1': 'P', // Greek capital Rho
+  '\u03A4': 'T', // Greek capital Tau
+  '\u03A5': 'Y', // Greek capital Upsilon
+  '\u03A7': 'X', // Greek capital Chi
   '\u03BF': 'o', // Greek small omicron
   '\u03C1': 'p', // Greek small rho
   '\u03B1': 'a', // Greek small alpha

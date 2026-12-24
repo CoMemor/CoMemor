@@ -93,12 +93,16 @@ function formatLogTime(rawTime: string | number | undefined): string {
   return date.toISOString().slice(11, 19);
 }
 
-/** Strips C0/DEL control characters before collapsing whitespace to keep stderr safe from untrusted ANSI injections. */
+/** Strips C0/C1/DEL control characters and BiDi overrides before collapsing whitespace to keep stderr safe from untrusted ANSI injections. */
 function stripControlChars(text: string): string {
   let cleaned = '';
   for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0;
-    if ((code >= 0x20 && code !== 0x7f) || code === 0x09 || code === 0x0a || code === 0x0d) {
+    const isBidiOverride = (code >= 0x202a && code <= 0x202e) || (code >= 0x2066 && code <= 0x2069);
+    const isC0C1 =
+      (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) ||
+      (code >= 0x7f && code <= 0x9f);
+    if (!isC0C1 && !isBidiOverride) {
       cleaned += ch;
     } else {
       cleaned += ' ';
@@ -174,8 +178,26 @@ function formatLogSummaryOutput(
   }
 
   let content: string;
+  let truncatedRead = false;
+  const MAX_LOG_TAIL_BYTES = 256 * 1024;
   try {
-    content = fs.readFileSync(logPath, 'utf8');
+    const stat = fs.statSync(logPath);
+    if (stat.size > MAX_LOG_TAIL_BYTES) {
+      const fd = fs.openSync(logPath, 'r');
+      try {
+        const start = stat.size - MAX_LOG_TAIL_BYTES;
+        const buf = Buffer.alloc(MAX_LOG_TAIL_BYTES);
+        const bytesRead = fs.readSync(fd, buf, 0, MAX_LOG_TAIL_BYTES, start);
+        const rawTail = buf.subarray(0, bytesRead).toString('utf8');
+        const firstNewline = rawTail.indexOf('\n');
+        content = firstNewline !== -1 ? rawTail.slice(firstNewline + 1) : rawTail;
+        truncatedRead = true;
+      } finally {
+        fs.closeSync(fd);
+      }
+    } else {
+      content = fs.readFileSync(logPath, 'utf8');
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return `\n  ${p.yellow(`Unable to read log file: ${truncateText(msg, 64)}`)}\n\n`;
@@ -189,8 +211,9 @@ function formatLogSummaryOutput(
 
   const recentRaw = rawLines.slice(-limit);
   const frameWidth = getFrameWidth(caps);
+  const countLabel = truncatedRead ? `recent ${String(rawLines.length)}+` : String(rawLines.length);
   const header = renderSectionHeader(
-    `Recent Logs (showing ${String(recentRaw.length)} of ${String(rawLines.length)})`,
+    `Recent Logs (showing ${String(recentRaw.length)} of ${countLabel})`,
     caps,
     p,
   );

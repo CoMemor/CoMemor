@@ -48,7 +48,7 @@ export function loadPackageVersion(): string {
       // Ignore unreadable package.json candidate
     }
   }
-  return '1.1.5';
+  return '1.2.0';
 }
 
 function parsePortValue(raw: string | undefined): number {
@@ -128,7 +128,7 @@ export function formatHelpText(version: string): string {
     '  -h, --help                Show this help text to stderr and exit',
     '',
     'Environment Variables:',
-    '  AGENT_MEMORY_DIR          Memory storage path (default: ./.agent-memory)',
+    '  AGENT_MEMORY_DIR          Memory storage path (default: ./.comemor; migrates legacy ./.agent-memory)',
     '  AGENT_MEMORY_REPO         Repository scope name (default: current directory name)',
     '  COMEMOR_DASHBOARD_PORT    Preferred dashboard port (default: 4321)',
     '  COMEMOR_NO_DASHBOARD=1    Disable automatic dashboard startup',

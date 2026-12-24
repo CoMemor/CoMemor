@@ -10,7 +10,7 @@
  * 2. Separate process from MCP server — never writes to MCP stdout.
  * 3. Read-only against SQLite and logs.
  * 4. Zero command execution capability — only permitted mutation is appending
- *    human decisions to .agent-memory/approvals-resolved.jsonl.
+ *    human decisions to .comemor/approvals-resolved.jsonl (or legacy .agent-memory/).
  */
 
 import './warningFilter.js';
@@ -26,7 +26,10 @@ import { LogTailer } from './tail.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Workspace root discovery: look for .agent-memory directory
+const MEMORY_DIR_NAME = '.comemor';
+const LEGACY_MEMORY_DIR_NAME = '.agent-memory';
+
+// Workspace root discovery: prefer .comemor, fall back read-only to legacy .agent-memory
 export function findMemoryDir(explicitDir?: string): string {
   if (explicitDir && fs.existsSync(explicitDir)) {
     return path.resolve(explicitDir);
@@ -44,14 +47,16 @@ export function findMemoryDir(explicitDir?: string): string {
 
   let current = process.cwd();
   for (let i = 0; i < 5; i++) {
-    const candidate = path.join(current, '.agent-memory');
-    if (fs.existsSync(candidate)) return candidate;
+    const preferred = path.join(current, MEMORY_DIR_NAME);
+    if (fs.existsSync(preferred)) return preferred;
+    const legacy = path.join(current, LEGACY_MEMORY_DIR_NAME);
+    if (fs.existsSync(legacy)) return legacy;
     const parent = path.dirname(current);
     if (parent === current) break;
     current = parent;
   }
-  // Default to current directory's .agent-memory
-  const defaultDir = path.join(process.cwd(), '.agent-memory');
+  // Default to current directory's .comemor (without mutating any legacy folder)
+  const defaultDir = path.join(process.cwd(), MEMORY_DIR_NAME);
   if (!fs.existsSync(defaultDir)) {
     try {
       fs.mkdirSync(defaultDir, { recursive: true });
@@ -96,7 +101,7 @@ function readBridgeVersion(): string {
       // ignore unreadable package.json candidate
     }
   }
-  return '1.1.5';
+  return '1.2.0';
 }
 
 export function buildServer(customMemoryDir?: string) {
@@ -111,6 +116,15 @@ export function buildServer(customMemoryDir?: string) {
   });
 
   const LOOPBACK_ORIGIN_RE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
+  const LOOPBACK_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
+
+  // Reject unexpected Host headers to mitigate DNS rebinding attacks against loopback bridge.
+  fastify.addHook('onRequest', async (request, reply) => {
+    const hostHeader = request.headers.host;
+    if (hostHeader && !LOOPBACK_HOST_RE.test(hostHeader.trim())) {
+      return reply.status(403).send({ error: 'Forbidden: invalid Host header' });
+    }
+  });
 
   fastify.register(cors, {
     origin: (origin, cb) => {
@@ -186,13 +200,20 @@ export function buildServer(customMemoryDir?: string) {
       offset?: string;
     };
 
+    const parsedLimit = query.limit !== undefined ? Number.parseInt(query.limit, 10) : 100;
+    const parsedOffset = query.offset !== undefined ? Number.parseInt(query.offset, 10) : 0;
+    const safeLimit = Number.isInteger(parsedLimit)
+      ? Math.min(Math.max(parsedLimit, 1), 1000)
+      : 100;
+    const safeOffset = Number.isInteger(parsedOffset) ? Math.max(parsedOffset, 0) : 0;
+
     return storage.getRecords({
       repositoryId: query.repositoryId,
       commandFamily: query.commandFamily,
       isQuarantined: query.isQuarantined !== undefined ? query.isQuarantined === 'true' : undefined,
       query: query.query,
-      limit: query.limit ? parseInt(query.limit, 10) : 100,
-      offset: query.offset ? parseInt(query.offset, 10) : 0,
+      limit: safeLimit,
+      offset: safeOffset,
     });
   });
 
@@ -238,15 +259,26 @@ export function buildServer(customMemoryDir?: string) {
   fastify.post('/api/approvals/:id/decision', async (request, reply) => {
     const { id } = request.params as { id: string };
     const body = request.body as
-      { decision?: 'approve' | 'deny'; operatorNotes?: string } | undefined;
+      { decision?: 'approve' | 'deny'; operatorNotes?: unknown } | undefined;
 
+    if (!id || id.length > 128) {
+      return reply.status(400).send({ error: 'Invalid approval ID' });
+    }
     if (!body || !body.decision || (body.decision !== 'approve' && body.decision !== 'deny')) {
       return reply
         .status(400)
         .send({ error: "Invalid body: 'decision' must be 'approve' or 'deny'" });
     }
+    if (body.operatorNotes !== undefined && typeof body.operatorNotes !== 'string') {
+      return reply.status(400).send({ error: "Invalid body: 'operatorNotes' must be a string" });
+    }
+    const notes =
+      typeof body.operatorNotes === 'string' ? body.operatorNotes.slice(0, 2000) : undefined;
 
-    const result = storage.resolveApproval(id, body.decision, body.operatorNotes);
+    const result = storage.resolveApproval(id, body.decision, notes);
+    if (!result) {
+      return reply.status(404).send({ error: 'Pending approval not found', approvalId: id });
+    }
     return {
       success: true,
       approvalId: id,
@@ -383,19 +415,28 @@ export function buildServer(customMemoryDir?: string) {
     );
     reply.raw.flushHeaders?.();
 
+    const safeWrite = (chunk: string) => {
+      if (reply.raw.destroyed || reply.raw.writableEnded) return;
+      try {
+        reply.raw.write(chunk);
+      } catch {
+        // Ignore broken pipe when client disconnects mid-event
+      }
+    };
+
     // Send recent events first
     const recent = tailer.getRecentEvents();
     for (const evt of recent) {
-      reply.raw.write(`data: ${JSON.stringify(evt)}\n\n`);
+      safeWrite(`data: ${JSON.stringify(evt)}\n\n`);
     }
 
     // Keepalive ping every 15 seconds
     const pingInterval = setInterval(() => {
-      reply.raw.write(`: ping\n\n`);
+      safeWrite(`: ping\n\n`);
     }, 15000);
 
     const unsubscribe = tailer.subscribe((evt) => {
-      reply.raw.write(`data: ${JSON.stringify(evt)}\n\n`);
+      safeWrite(`data: ${JSON.stringify(evt)}\n\n`);
     });
 
     request.raw.on('close', () => {
@@ -404,7 +445,7 @@ export function buildServer(customMemoryDir?: string) {
     });
   });
 
-  // 10. Benchmark results — served from .agent-memory/benchmark-results.json
+  // 10. Benchmark results — served from .comemor/benchmark-results.json (or legacy .agent-memory/)
   fastify.get('/api/benchmark', async (_request, reply) => {
     const benchPath = path.join(memoryDir, 'benchmark-results.json');
     if (!fs.existsSync(benchPath)) {

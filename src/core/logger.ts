@@ -4,7 +4,7 @@
 
 /**
  * Structured JSON Logger for CoMemor.
- * Directs logs to stderr AND .agent-memory/logs.jsonl.
+ * Directs logs to stderr AND .comemor/logs.jsonl.
  * NEVER writes to stdout (preserves MCP stdio JSON-RPC protocol framing).
  */
 
@@ -58,7 +58,7 @@ export function createMemoryLogger(options: LoggerOptions = {}) {
     streams.push({ stream: process.stderr, level: stderrLevel });
   }
 
-  // Destination 2: log file (.agent-memory/logs.jsonl)
+  // Destination 2: log file (.comemor/logs.jsonl)
   if (options.logFilePath) {
     const dir = path.dirname(options.logFilePath);
     if (!fs.existsSync(dir)) {
