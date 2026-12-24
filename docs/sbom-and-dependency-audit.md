@@ -14,7 +14,13 @@ This document tracks the Software Bill of Materials (SBOM), runtime dependency p
 2. **`agent-memory-dashboard-bridge` (`v1.2.0`)** — Read-only Fastify bridge on `127.0.0.1:4321` (bundled into `dashboard/bridge/dist/bundle.cjs`)
 3. **`agent-memory-dashboard-frontend` (`v1.2.0`)** — Pre-built React + Vite Memory Console (`dashboard/frontend/dist/`)
 
-Production dependency audits (`npm audit --omit=dev`) report **0 known vulnerabilities** across all three packages (`comemor`, `dashboard/bridge`, and `dashboard/frontend`).
+Production dependency audits (`npm audit --omit=dev`) currently report:
+
+- **`comemor` (root):** 1 **low** advisory (`hono <4.13.26`, `GHSA-fchq-xxfc-3c5m`, AWS Lambda adapter unused by CoMemor's stdio server; transitive via `@modelcontextprotocol/sdk`).
+- **`dashboard/bridge`:** 1 **moderate** advisory (`semver 7.0.0 - 7.8.5`, `GHSA-rfgr-cjwv-66j6`, ReDoS in range parsing; transitive via `fastify`).
+- **`dashboard/frontend`:** **0** known vulnerabilities.
+
+Dependency lockfiles were left unchanged during the v1.2.0 release-preparation audit pending maintainer review of transitive updates. (Dev-only advisories in root `vitest@3.2.7` / `tinypool` are not shipped in the published package.)
 
 ---
 
@@ -25,7 +31,7 @@ Production dependency audits (`npm audit --omit=dev`) report **0 known vulnerabi
 | Package                     | Version  | Type       | License | Purpose & Security Review                                                                                                |
 | :-------------------------- | :------- | :--------- | :------ | :----------------------------------------------------------------------------------------------------------------------- |
 | `@modelcontextprotocol/sdk` | `1.32.2` | Production | MIT     | Official MCP TypeScript SDK implementing stdio JSON-RPC 2.0 framing (`1.x` / `2024-11-05`).                              |
-| `pino`                      | `9.7.0`  | Production | MIT     | Structured JSON logging routed to `.agent-memory/logs.jsonl` (and `stderr` under `--verbose`). Never writes to `stdout`. |
+| `pino`                      | `9.7.0`  | Production | MIT     | Structured JSON logging routed to `.comemor/logs.jsonl` (legacy `.agent-memory/` auto-migrates; `stderr` under `--verbose`). Never writes to `stdout`. |
 | `proper-lockfile`           | `4.1.2`  | Production | MIT     | Cross-platform advisory file locking for JSONL writes and dashboard launch coordination.                                 |
 | `uuid`                      | `11.1.1` | Production | MIT     | Generates RFC 4122 UUIDv4 identifiers for records, events, and audit proposals.                                          |
 | `zod`                       | `4.6.7`  | Production | MIT     | Strict schema and bounds enforcement for MCP tool inputs and persisted records.                                          |
@@ -62,7 +68,7 @@ Production dependency audits (`npm audit --omit=dev`) report **0 known vulnerabi
    - `src/core/warningFilter.ts` suppresses only Node's `ExperimentalWarning: SQLite` notice unless `--verbose` is active.
 2. **Dashboard Process Isolation:**
    - The bridge never shares `stdin`/`stdout` with the MCP server and contains zero `child_process`, `exec`, or `spawn` imports (`tests/security/dashboard-isolation.test.ts`).
-   - SQLite is opened in `readOnly: true` mode; the only write path is appending operator review decisions to `.agent-memory/approvals-resolved.jsonl`.
+   - SQLite is opened in `readOnly: true` mode; the only write path is appending operator review decisions to `.comemor/approvals-resolved.jsonl` (or legacy `.agent-memory/` when discovered read-only).
 3. **No Server-Side Command Execution:**
    - `src/policy/commandPolicy.ts` performs static policy checks and risk analysis only (`tests/security/execution-boundary.test.ts`).
 4. **No Telemetry or External Egress:**

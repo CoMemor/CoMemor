@@ -39,7 +39,7 @@ const X_API_KEY_HEADER_REGEX = /(X-Api-Key:\s*)[^\s'",}\r\n]+/gi;
  * such as TOKEN_EXPIRY, PASSWORD_MIN_LENGTH, SECRET_FILE, etc.
  */
 const ENV_SECRET_ASSIGNMENT_REGEX =
-  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?:_(?:ACCESS|KEY|VALUE|VAL|HASH|STR|PASS|SECRET|TOKEN|DATA|PROD|DEV|STAGING|V\d+))*(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:(['"])(?:(?!\3)[^\r\n])*\3|[^\s\r\n]+)/gim;
+  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?:_(?:ACCESS|KEY|VALUE|VAL|HASH|STR|PASS|SECRET|TOKEN|DATA|PROD|DEV|STAGING|V\d+))*(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\s\r\n]+)/gim;
 
 /** JSON credential fields such as {"password": "secret", "apiKey": "xyz", "db_password": "secret"} */
 const JSON_SECRET_FIELD_REGEX =

@@ -39,29 +39,29 @@ CoMemor `v1.2.0` consolidates recent contributor fixes and performance improveme
 ## Security Improvements
 
 - **Command policy hardening (`#30`, `#45`/`#48`, `#46`/`#47`, audit fixes):**
-  - Validated raw commands **before** redaction in `MemoryService.verifyFix()` so secrets inside quoted env assignments cannot mask shell metacharacters (`;`, `$(...)`), then redacted command, `parsed.args`, `policyReason`, and queued approval entries.
+  - Validated raw commands **before** redaction in `MemoryService.verifyFix()` so secrets inside quoted env assignments cannot mask shell metacharacters (`;`, `$(...)`), then redacted `proposedCommand`, `parsed.args` (in both `dry_run_allowed` and `pending_approval` responses), `policyReason`, and queued approval entries. Also redacted `input.command` before debug logging in `MemoryService.recordFailure()`.
   - Preserved quoted paths and cross-platform containment (`#30`).
   - Blocked Windows drive-relative paths (`#45`/`#48`), including same-drive `C:secret.txt` on Windows workspaces.
   - Honored latest `approve`/`reject`/`deny` decision in `hasResolvedApproval()` (`#46`/`#47`) and treated empty `approvalId: ""` as mismatch.
   - Blocked NUL bytes (`\0`), attached inline-code flags (`python3 -cprint(1)`, `bun -e"..."`), short-option clusters (`python3 -uc`, `bun -pe`), stdin script execution (`python3 -`, `bun -`), `bun`/`node` preload flags (`-p`/`--print`/`-r`/`--preload`/`--require`/`--import`/`--loader`/`--experimental-loader`), out-of-workspace and shell-expanded binary paths (`/tmp/evil/npm`, `../bin/npm`, `\\host\share\npm.exe`, `~/bin/npm`, `$HOME/bin/npm`, `%USERPROFILE%\bin\npm.cmd`), attached short-flag paths (`tsc -p/etc/passwd`), home/shell variable expansions (`~/`, `$VAR`, `${VAR}`, `%VAR%`), `file:` workspace escapes (`file:../outside`, `file:/etc/passwd`), and VCS shorthand/SCP specs (`github:`, `git@host:org/repo`, including `--flag=value`).
-  - Elevated risk ratings for `npm x`, `pnpm dlx`, `yarn dlx`, `bun x`, and `go test -exec` (`high`), and `npm pkg set`, `npm exec`, `pnpm exec`, `yarn exec`, `bun exec`, and attached `python -m<mod>` (`medium`), skipping leading flags (e.g. `--yes`, `--dir`, `--cwd`, `--prefix`, `-C`) when locating subcommands.
-- **Secret redaction hardening:** Added `github_pat_`, `Authorization: Basic`/`Digest`/`Token`/`ApiKey`, `Proxy-Authorization`, `X-Api-Key`, JSON credential fields (with escaped quotes and `db_password`, `authorization`, `x-api-key`, `secretKey`, `sessionToken`, `bearerToken`, `aws_secret_access_key`), suffixed env keys (`*_SECRET_KEY`, `*_TOKEN_VALUE`, `AWS_SECRET_ACCESS_KEY`), truncated PEM private keys, unbounded Tier 2 entropy matching (`{20,}`), non-greedy `Basic` matching inside JSON strings, `@`-in-URI-password handling without false-positiving URL paths like `http://localhost:3000/foo@bar`, and ordered `ANTHROPIC_KEY_REGEX` ahead of `OPENAI_KEY_REGEX`. Redacted `evidenceRef` in `record_verification_outcome`.
+  - Elevated risk ratings for `npm x`, `pnpm dlx`, `yarn dlx`, `bun x`, `cargo install`, and `go test -exec` (`high`), and `npm pkg set`, `npm exec`, `pnpm exec`, `yarn exec`, `bun exec`, attached `python -m<mod>`, and non-blocked `--node-options` (`medium`), skipping leading value-taking flags (including `--yes`, `--dir`, `--cwd`, `--prefix`, `-C`, `--package`, `--store-dir`, `--logs-dir`, `--env-file`, `--node-options`) when locating subcommands. Blocked preload, eval, config, inspect, and path-escaping flags inside `--node-options`.
+- **Secret redaction hardening:** Added `github_pat_`, `Authorization: Basic`/`Digest`/`Token`/`ApiKey`, `Proxy-Authorization`, `X-Api-Key`, JSON credential fields (with escaped quotes and `db_password`, `authorization`, `x-api-key`, `secretKey`, `sessionToken`, `bearerToken`, `aws_secret_access_key`), escaped quotes inside quoted env secret assignments, suffixed env keys (`*_SECRET_KEY`, `*_TOKEN_VALUE`, `AWS_SECRET_ACCESS_KEY`), truncated PEM private keys, unbounded Tier 2 entropy matching (`{20,}`), non-greedy `Basic` matching inside JSON strings, `@`-in-URI-password handling without false-positiving URL paths like `http://localhost:3000/foo@bar`, and ordered `ANTHROPIC_KEY_REGEX` ahead of `OPENAI_KEY_REGEX`. Redacted `evidenceRef` in `record_verification_outcome`.
 - **Poisoning homoglyph & BiDi coverage:** Added uppercase Cyrillic and Greek confusables, mapped Cyrillic palochka (`\u04CF`), and flagged BiDi isolate characters (`\u2066-\u2069`) while keeping pure non-Latin text unflagged.
-- **Dashboard bridge hardening:** Rejected missing/empty and non-loopback `Host` headers (DNS rebinding mitigation), aligned IPv6 `[::1]` CORS origin handling (emitting SSE `Access-Control-Allow-Origin` only for valid loopback origins), kept explicit nonexistent `explicitDir` paths instead of falling back to another workspace, clamped `GET /api/records` `limit`/`offset`, rejected unknown approval IDs (`404`) and non-string `operatorNotes` (`400`, capped at 2000 chars, pattern-only best-effort redaction) on `POST /api/approvals/:id/decision`, guarded SSE writes against closed-socket errors, and closed `LogTailer` handles on shutdown.
+- **Dashboard bridge hardening:** Rejected missing/empty and non-loopback `Host` headers (DNS rebinding mitigation), aligned IPv6 `[::1]` CORS origin handling (emitting SSE `Access-Control-Allow-Origin` only for valid loopback origins), kept explicit nonexistent `explicitDir`, `AGENT_MEMORY_DIR`, and `--dir` paths instead of falling back to another workspace, clamped `GET /api/records` `limit`/`offset`, rejected unknown approval IDs (`404`) and non-string `operatorNotes` (`400`, capped at 2000 chars, pattern-only best-effort redaction) on `POST /api/approvals/:id/decision`, guarded SSE writes against closed-socket errors, and closed `LogTailer` handles on shutdown.
 
 ## Contributors
 
 Thanks to everyone whose work since `v1.1.5` is included in this release:
 - `@Aditya8369` (Aditya Mahajan) — `#19`, `#23`, `#24`, `#30`
-- `khushal khairnar` — `#20`
+- `@Sketchh111` (khushal khairnar) — `#20`
 - `@monica-a-git` (Monica A) — `#29`
 - `AzoicEmbassy` — `#32`, `#36`, `#38`/`#39`
-- `Sreevalli20` — `#41`, `#42`
+- `@Sreevalli20` (Sreevalli20) — `#41`, `#42`
 - `@SJ2006-stack` (Shriansh Jaiswal) — `#47` (`#46`), `#48` (`#45`)
-- `RavaniRoshan` — `#55`
+- `@RavaniRoshan` (RavaniRoshan) — `#55`
 - `@PrasannaSaiS` (Prasanna Sai S) — `#49`, SPDX/REUSE/license/CLA automation, audit & release prep
 
-*(Verify exact GitHub `@handle` spellings for contributors without an entry in `CONTRIBUTORS.md` before publishing.)*
+*(Verify exact GitHub `@handle` for `AzoicEmbassy` before publishing; all other handles were confirmed from `CONTRIBUTORS.md` or GitHub noreply commit emails in `git log v1.1.5..origin/main`.)*
 
 ## Installation & Upgrade
 

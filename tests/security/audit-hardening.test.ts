@@ -20,8 +20,9 @@ import { extractCommandFamily } from '../../src/core/match.js';
 import { buildFts5Query } from '../../src/core/diagnostics.js';
 import { MemoryService } from '../../src/core/memoryService.js';
 import { VerificationEventStore } from '../../src/storage/verificationEvents.js';
-import { buildServer } from '../../dashboard/bridge/src/index.js';
+import { buildServer, findMemoryDir } from '../../dashboard/bridge/src/index.js';
 import { BridgeStorage } from '../../dashboard/bridge/src/db.js';
+import { createMemoryLogger } from '../../src/core/logger.js';
 
 describe('Audit hardening: CommandPolicyEngine', () => {
   const winEngine = new CommandPolicyEngine('C:\\workspace');
@@ -132,6 +133,55 @@ describe('Audit hardening: CommandPolicyEngine', () => {
     expect(posixEngine.validateCommand('npm install file:./local').allowed).toBe(true);
   });
 
+  it('skips space-separated value-taking leading flags, blocks dangerous --node-options vectors, and elevates cargo install', () => {
+    expect(posixEngine.validateCommand('npm --package evil x foo').risk).toBe('high');
+    expect(posixEngine.validateCommand('npm --package=evil x foo').risk).toBe('high');
+    expect(posixEngine.validateCommand('pnpm --store-dir ./store dlx foo').risk).toBe('high');
+    expect(posixEngine.validateCommand('npm --logs-dir ./logs x foo').risk).toBe('high');
+    expect(posixEngine.validateCommand('bun --env-file .env x foo').risk).toBe('high');
+    expect(
+      posixEngine.validateCommand('npm --node-options "--max-old-space-size=4096" x foo').risk,
+    ).toBe('high');
+
+    const safeNodeOpt = posixEngine.validateCommand(
+      'npm --node-options="--max-old-space-size=4096" test',
+    );
+    expect(safeNodeOpt.allowed).toBe(true);
+    expect(safeNodeOpt.risk).toBe('medium');
+    expect(safeNodeOpt.riskReasons?.join(' ')).toContain('--node-options');
+
+    const blockedNodeOpts = [
+      'npm --node-options="--require=./evil.js" test',
+      'npm --node-options "--require ./evil.js" test',
+      'npm --node-options --require=./evil.js test',
+      'npm --node-options="-r./evil.js" test',
+      'npm --node-options "-r ./evil.js" test',
+      'npm --node-options="--import=./evil.js" test',
+      'npm --node-options="--loader=./evil.js" test',
+      'npm --node-options="--experimental_loader=./evil.js" test',
+      'npm --node-options="--eval=1" test',
+      'npm --node-options="--print=1" test',
+      'npm --node-options="--env-file=./.env" test',
+      'npm --node-options="--openssl-config=./bad.cnf" test',
+      'npm --node-options="--inspect" test',
+      'npm --node-options="--icu-data-dir=/etc" test',
+      'npm test --node-options="--require=./evil.js"',
+      'pnpm --node-options="--require=./evil.js" test',
+      'npm --node-options="" test',
+      'npm --node-options',
+    ];
+    for (const cmd of blockedNodeOpts) {
+      const res = posixEngine.validateCommand(cmd);
+      expect(res.allowed, `Expected "${cmd}" to be blocked`).toBe(false);
+      expect(res.risk).toBe('high');
+    }
+
+    const cargoInstall = posixEngine.validateCommand('cargo install ripgrep');
+    expect(cargoInstall.allowed).toBe(true);
+    expect(cargoInstall.risk).toBe('high');
+    expect(cargoInstall.riskReasons?.join(' ')).toContain('cargo install');
+  });
+
   it('treats empty approvalId string as explicit mismatch instead of wildcard', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'comemor-appr-empty-'));
     try {
@@ -232,6 +282,26 @@ describe('Audit hardening: Redaction, Poisoning, Match & Diagnostics', () => {
     expect(longOut).toBe('[REDACTED_HIGH_ENTROPY]');
   });
 
+  it('redacts escaped quotes inside quoted env secret assignments without leaking trailing fragments or backtracking', () => {
+    expect(redactSensitiveData('DB_PASSWORD="foo\\"bar"')).toBe(
+      'DB_PASSWORD=[REDACTED_ENV_SECRET]',
+    );
+    expect(redactSensitiveData('DB_PASSWORD="foo\\"bar" npm test')).toBe(
+      'DB_PASSWORD=[REDACTED_ENV_SECRET] npm test',
+    );
+    expect(redactSensitiveData('DB_PASSWORD="foo\\\\" OTHER=ok')).toBe(
+      'DB_PASSWORD=[REDACTED_ENV_SECRET] OTHER=ok',
+    );
+    expect(redactSensitiveData("DB_PASSWORD='foo\\'bar' OTHER=ok")).toBe(
+      'DB_PASSWORD=[REDACTED_ENV_SECRET] OTHER=ok',
+    );
+    const start = Date.now();
+    const evilUnclosed = 'DB_PASSWORD="' + 'a\\'.repeat(32_000);
+    const evilOut = redactSensitiveData(evilUnclosed);
+    expect(Date.now() - start).toBeLessThan(1500);
+    expect(evilOut).toBe('DB_PASSWORD=[REDACTED_ENV_SECRET]');
+  });
+
   it('detects BiDi isolate characters as zero_width obfuscation', () => {
     expect(detectPoisoning('normal\u2066override\u2069 text').detectorId).toBe('zero_width');
   });
@@ -305,6 +375,57 @@ describe('Audit hardening: MemoryService & VerificationEventStore', () => {
     expect(res.requiresHostConfirmation).toBe(true);
     expect(res.executedByServer).toBe(false);
     expect(fs.existsSync(path.join(memoryDir, 'approvals-pending.jsonl'))).toBe(false);
+  });
+
+  it('redacts parsed.args in verify_fix pending_approval responses', async () => {
+    const res = await service.verifyFix({
+      command:
+        'npm run build DB_PASSWORD="foo\\"bar" API_KEY=ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      dryRun: false,
+      allowApprovalQueue: true,
+    });
+    expect(res.status).toBe('pending_approval');
+    expect(res.proposedCommand).not.toContain('foo');
+    expect(res.proposedCommand).not.toContain('ghp_AAAA');
+    expect(res.parsed?.binary).toBe('npm');
+    expect(res.parsed?.args).toEqual([
+      'run',
+      'build',
+      'DB_PASSWORD=[REDACTED_ENV_SECRET]',
+      'API_KEY=[REDACTED_ENV_SECRET]',
+    ]);
+  });
+
+  it('redacts input.command before debug logging in recordFailure()', async () => {
+    const logDir = fs.mkdtempSync(path.join(os.tmpdir(), 'comemor-log-audit-'));
+    const logFilePath = path.join(logDir, 'logs.jsonl');
+    const debugLogger = createMemoryLogger({
+      logFilePath,
+      level: 'debug',
+      stderrLevel: 'silent',
+    });
+    const debugService = new MemoryService({
+      memoryDir: logDir,
+      workspaceRoot: tmpDir,
+      repositoryId: 'log-audit-repo',
+      logger: debugLogger,
+    });
+    try {
+      await debugService.recordFailure({
+        command: 'npm run build DB_PASSWORD="superSecretValue\\"123"',
+        exitCode: 1,
+        output: 'Build failed',
+        fixCommands: ['npm run build'],
+        explanation: 'Fixed env',
+      });
+      const logContent = fs.readFileSync(logFilePath, 'utf8');
+      expect(logContent).toContain('record_failure_start');
+      expect(logContent).not.toContain('superSecretValue');
+      expect(logContent).toContain('DB_PASSWORD=[REDACTED_ENV_SECRET]');
+    } finally {
+      debugService.close();
+      fs.rmSync(logDir, { recursive: true, force: true });
+    }
   });
 
   it('redacts secrets in evidenceRef and prevents TOCTOU duplicate/conflict races', async () => {
@@ -554,5 +675,28 @@ describe('Audit hardening: Dashboard Bridge', () => {
     const stats = storage.getStats('repo');
     expect(stats.verifiedCount).toBe(0);
     storage.close();
+  });
+
+  it('does not fall back to parent workspaces when AGENT_MEMORY_DIR or --dir points to a nonexistent path', () => {
+    const origEnv = process.env.AGENT_MEMORY_DIR;
+    const origArgv = process.argv.slice();
+    const missingEnvDir = path.join(tmpDir, 'missing-env-dir');
+    const missingCliDir = path.join(tmpDir, 'missing-cli-dir');
+
+    try {
+      process.env.AGENT_MEMORY_DIR = missingEnvDir;
+      expect(findMemoryDir()).toBe(path.resolve(missingEnvDir));
+
+      process.env.AGENT_MEMORY_DIR = '   ';
+      process.argv = [origArgv[0] ?? 'node', origArgv[1] ?? 'bridge', '--dir', missingCliDir];
+      expect(findMemoryDir()).toBe(path.resolve(missingCliDir));
+    } finally {
+      if (origEnv === undefined) {
+        delete process.env.AGENT_MEMORY_DIR;
+      } else {
+        process.env.AGENT_MEMORY_DIR = origEnv;
+      }
+      process.argv = origArgv;
+    }
   });
 });

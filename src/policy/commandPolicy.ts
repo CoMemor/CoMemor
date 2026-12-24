@@ -115,7 +115,123 @@ const VALUE_TAKING_LEADING_FLAGS = new Set([
   '-F',
   '--manifest-path',
   '--target-dir',
+  '--package',
+  '--store-dir',
+  '--logs-dir',
+  '--env-file',
+  '--node-options',
+  '--node-option',
 ]);
+
+const BLOCKED_NODE_OPTIONS_FLAGS = new Set([
+  '--require',
+  '--import',
+  '--loader',
+  '--experimental-loader',
+  '--eval',
+  '--print',
+  '--env-file',
+  '--env-file-if-exists',
+  '--openssl-config',
+  '--inspect',
+  '--inspect-brk',
+  '--inspect-port',
+  '--inspect-wait',
+  '--redirect-warnings',
+  '--diagnostic-dir',
+  '--cpu-prof',
+  '--cpu-prof-dir',
+  '--heap-prof',
+  '--heap-prof-dir',
+]);
+
+function hasNodeOptionsFlag(args: string[]): boolean {
+  for (const arg of args) {
+    if (arg === '--') break;
+    if (
+      arg === '--node-options' ||
+      arg.startsWith('--node-options=') ||
+      arg === '--node-option' ||
+      arg.startsWith('--node-option=')
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function validateNodeOptionsValue(
+  rawValue: string | undefined,
+  binary: string,
+  workspaceRoot: string,
+): { ok: true } | { ok: false; reason: string; riskReasons: string[] } {
+  if (rawValue === undefined || rawValue.trim().length === 0) {
+    return {
+      ok: false,
+      reason: `Incomplete or empty '--node-options' flag is prohibited for ${binary}`,
+      riskReasons: [
+        `'${binary} --node-options' without an explicit valid value cannot be safely assessed.`,
+      ],
+    };
+  }
+
+  const inner = tokenizeCommand(rawValue);
+  if (!inner.ok) {
+    return {
+      ok: false,
+      reason: `Malformed '--node-options' value for ${binary}: ${inner.error}`,
+      riskReasons: [`Malformed '--node-options' value: ${inner.error}`],
+    };
+  }
+
+  for (const tok of inner.tokens) {
+    const rawFlag = tok.includes('=') ? tok.slice(0, tok.indexOf('=')) : tok;
+    const normFlag = rawFlag.replace(/_/g, '-').toLowerCase();
+
+    const isBlockedShort =
+      !tok.startsWith('--') &&
+      (/^-[rep]/.test(tok) || (/^-[a-zA-Z]+$/.test(tok) && /[rep]/.test(tok.slice(1))));
+
+    if (BLOCKED_NODE_OPTIONS_FLAGS.has(normFlag) || isBlockedShort) {
+      return {
+        ok: false,
+        reason: `Preload/eval/config flag '${rawFlag}' inside '--node-options' is prohibited for ${binary}`,
+        riskReasons: [
+          `'${binary} --node-options' passes '${rawFlag}', which can preload or execute arbitrary code or alter runtime security configuration.`,
+        ],
+      };
+    }
+
+    const candidates = tok.includes('=') ? [tok.slice(tok.indexOf('=') + 1)] : [tok];
+    for (const cand of candidates) {
+      if (
+        /^~(?:[\\/]|$|[a-zA-Z0-9_.-]+[\\/])/.test(cand) ||
+        /\$[A-Za-z_{]/.test(cand) ||
+        /%[A-Za-z_][A-Za-z0-9_]*%/.test(cand)
+      ) {
+        return {
+          ok: false,
+          reason: `Workspace escape attempt detected in '--node-options': '${tok}' (shell or home-directory expansion is prohibited)`,
+          riskReasons: [
+            `Argument '${tok}' inside '--node-options' uses shell variable or home-directory expansion that cannot be verified within workspace root.`,
+          ],
+        };
+      }
+      if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
+      if (isPathLikeArgument(workspaceRoot, cand) && isOutsideWorkspace(workspaceRoot, cand)) {
+        return {
+          ok: false,
+          reason: `Workspace escape attempt detected in '--node-options': '${tok}' (resolves outside workspace root)`,
+          riskReasons: [
+            `Argument '${tok}' inside '--node-options' resolves outside the workspace root. Path traversal is prohibited.`,
+          ],
+        };
+      }
+    }
+  }
+
+  return { ok: true };
+}
 
 function findSubcommand(args: string[]): { sub: string | undefined; subIndex: number } {
   for (let i = 0; i < args.length; i++) {
@@ -263,7 +379,14 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
       break;
 
     case 'cargo':
-      if (sub === 'build' || sub === 'check' || sub === 'run' || sub === 'test') {
+      if (sub === 'install') {
+        risk = 'high';
+        reasons.push(
+          `'cargo install' downloads and compiles arbitrary crates (executing build.rs build scripts ` +
+            `and procedural macros) and installs executable binaries into your Cargo bin directory. ` +
+            `Review the crate source before running.`,
+        );
+      } else if (sub === 'build' || sub === 'check' || sub === 'run' || sub === 'test') {
         risk = 'medium';
         reasons.push(
           `'cargo ${sub}' may execute Cargo build scripts (build.rs) and procedural macros ` +
@@ -274,6 +397,15 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
 
     default:
       break;
+  }
+
+  if (['npm', 'npx', 'pnpm', 'yarn', 'bun', 'bunx'].includes(binary) && hasNodeOptionsFlag(args)) {
+    if (risk === 'low') {
+      risk = 'medium';
+    }
+    reasons.push(
+      `'--node-options' passes runtime flags to spawned Node.js processes. Review the flags before running.`,
+    );
   }
 
   if (reasons.length === 0) {
@@ -661,6 +793,32 @@ export class CommandPolicyEngine {
         }
       }
     }
+    if (['npm', 'npx', 'pnpm', 'yarn', 'bun', 'bunx'].includes(binary)) {
+      for (let i = 0; i < optionArgs.length; i++) {
+        const arg = optionArgs[i] ?? '';
+        let optVal: string | undefined;
+        let isNodeOpt = false;
+        if (arg === '--node-options' || arg === '--node-option') {
+          isNodeOpt = true;
+          optVal = optionArgs[i + 1];
+          i++;
+        } else if (arg.startsWith('--node-options=') || arg.startsWith('--node-option=')) {
+          isNodeOpt = true;
+          optVal = arg.slice(arg.indexOf('=') + 1);
+        }
+        if (isNodeOpt) {
+          const check = validateNodeOptionsValue(optVal, binary, this.workspaceRoot);
+          if (!check.ok) {
+            return {
+              allowed: false,
+              reason: check.reason,
+              risk: 'high',
+              riskReasons: check.riskReasons,
+            };
+          }
+        }
+      }
+    }
 
     // 5. Reject unvetted remote downloads, URLs, and VCS shorthand specs (including --flag=value)
     for (const arg of args) {
@@ -853,6 +1011,11 @@ export class CommandPolicyEngine {
       };
     }
 
+    const redactedParsed = {
+      binary: policy.parsed.binary,
+      args: policy.parsed.args.map((a) => redactSensitiveData(a)),
+    };
+
     if (dryRun) {
       const riskSummary = redactSensitiveData(
         policy.riskReasons?.join(' ') ?? `Risk level: ${policy.risk}`,
@@ -860,10 +1023,7 @@ export class CommandPolicyEngine {
       return {
         status: 'dry_run_allowed',
         proposedCommand: redactSensitiveData(commandString),
-        parsed: {
-          binary: policy.parsed.binary,
-          args: policy.parsed.args.map((a) => redactSensitiveData(a)),
-        },
+        parsed: redactedParsed,
         risk: policy.risk,
         policyReason: `Policy assessment: ${riskSummary} This is a proposal for host-agent review — not proof that execution is safe.`,
         requiresHostConfirmation: true,
@@ -882,7 +1042,7 @@ export class CommandPolicyEngine {
       status: 'pending_approval',
       approvalId,
       proposedCommand: redactSensitiveData(commandString),
-      parsed: policy.parsed,
+      parsed: redactedParsed,
       risk: policy.risk,
       policyReason:
         'Live server-side execution has been removed. Proposal logged to approvals-pending.jsonl for operator review. Execute via host agent/IDE under its own approval flow.',

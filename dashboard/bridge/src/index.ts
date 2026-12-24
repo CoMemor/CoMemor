@@ -34,15 +34,16 @@ export function findMemoryDir(explicitDir?: string): string {
   if (explicitDir && explicitDir.trim().length > 0) {
     return path.resolve(explicitDir.trim());
   }
-  if (process.env.AGENT_MEMORY_DIR && fs.existsSync(process.env.AGENT_MEMORY_DIR)) {
-    return path.resolve(process.env.AGENT_MEMORY_DIR);
+  const envDir = process.env.AGENT_MEMORY_DIR;
+  if (envDir && envDir.trim().length > 0) {
+    return path.resolve(envDir.trim());
   }
 
   // CLI argument check: --dir <path>
   const dirArgIdx = process.argv.indexOf('--dir');
-  if (dirArgIdx !== -1 && process.argv[dirArgIdx + 1]) {
-    const candidate = path.resolve(process.argv[dirArgIdx + 1]!);
-    if (fs.existsSync(candidate)) return candidate;
+  const cliDir = dirArgIdx !== -1 ? process.argv[dirArgIdx + 1] : undefined;
+  if (cliDir && cliDir.trim().length > 0) {
+    return path.resolve(cliDir.trim());
   }
 
   let current = process.cwd();

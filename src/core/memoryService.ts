@@ -319,17 +319,17 @@ export class MemoryService {
   async recordFailure(rawInput: RecordFailureInput): Promise<RecordFailureOutput> {
     const input = RecordFailureZodSchema.parse(rawInput);
 
-    this.logger.debug(
-      { event: 'record_failure_start', command: input.command },
-      'Recording failure',
-    );
-
-    // 1. Redact secrets across all user-supplied fields
+    // 1. Redact secrets across all user-supplied fields before logging or persistence
     const redactedCommand = redactSensitiveData(input.command);
     const redactedOutput = redactSensitiveData(input.output);
     const redactedExplanation = redactSensitiveData(input.explanation);
     const redactedFixCommands = input.fixCommands.map((cmd) => redactSensitiveData(cmd));
     const redactedTags = input.tags.map((tag) => redactSensitiveData(tag));
+
+    this.logger.debug(
+      { event: 'record_failure_start', command: redactedCommand },
+      'Recording failure',
+    );
 
     // 2. Normalize
     const normalizedOutput = normalizeOutput(redactedOutput);
