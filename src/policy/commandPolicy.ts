@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { v4 as uuidv4 } from 'uuid';
-import { redactSensitiveData } from '../core/redact.js';
+import { redactCommandArg, redactSensitiveData } from '../core/redact.js';
 import { resolveDefaultMemoryDir } from '../core/memoryDir.js';
 import { appendLockedJsonlSync } from '../storage/jsonl.js';
 import type { Risk, VerifyFixOutput } from '../types.js';
@@ -119,15 +119,27 @@ const VALUE_TAKING_LEADING_FLAGS = new Set([
   '--store-dir',
   '--logs-dir',
   '--env-file',
+  '--script-shell',
   '--node-options',
   '--node-option',
 ]);
 
+const NODE_OPTIONS_FLAG_RE = /^--node-o(?:p(?:t(?:i(?:o(?:n(?:s)?)?)?)?)?)?$/i;
+
+function isNodeOptionsFlagName(flag: string): boolean {
+  return NODE_OPTIONS_FLAG_RE.test(flag);
+}
+
 const BLOCKED_NODE_OPTIONS_FLAGS = new Set([
   '--require',
+  '--preload',
   '--import',
   '--loader',
   '--experimental-loader',
+  '--experimental-policy',
+  '--policy-integrity',
+  '--experimental-network-imports',
+  '--security-revert',
   '--eval',
   '--print',
   '--env-file',
@@ -139,25 +151,48 @@ const BLOCKED_NODE_OPTIONS_FLAGS = new Set([
   '--inspect-wait',
   '--redirect-warnings',
   '--diagnostic-dir',
+  '--report-dir',
+  '--report-directory',
+  '--report-filename',
+  '--localstorage-file',
   '--cpu-prof',
   '--cpu-prof-dir',
   '--heap-prof',
   '--heap-prof-dir',
+  '--prof',
+  '--test-reporter',
+  '--test-reporter-destination',
+  '--test-global-setup',
 ]);
 
-function hasNodeOptionsFlag(args: string[]): boolean {
+function hasLeadingFlag(args: string[], predicate: (flagName: string) => boolean): boolean {
   for (const arg of args) {
     if (arg === '--') break;
-    if (
-      arg === '--node-options' ||
-      arg.startsWith('--node-options=') ||
-      arg === '--node-option' ||
-      arg.startsWith('--node-option=')
-    ) {
+    const eqIdx = arg.indexOf('=');
+    const flagName = eqIdx === -1 ? arg : arg.slice(0, eqIdx);
+    if (predicate(flagName)) {
       return true;
     }
   }
   return false;
+}
+
+function hasNodeOptionsFlag(args: string[]): boolean {
+  return hasLeadingFlag(args, isNodeOptionsFlagName);
+}
+
+function hasScriptShellFlag(args: string[]): boolean {
+  return hasLeadingFlag(args, (flag) => flag.toLowerCase() === '--script-shell');
+}
+
+function isRemoteUrlOrVcsSpec(cand: string): boolean {
+  return (
+    /^(?:https?|ftp|git|ssh):\/\//i.test(cand) ||
+    cand.includes('://') ||
+    /\b(?:https?|ftp):\/\//i.test(cand) ||
+    /^(?:github|gitlab|bitbucket|gist):/i.test(cand) ||
+    /^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+:[^\s]+/.test(cand)
+  );
 }
 
 function validateNodeOptionsValue(
@@ -192,7 +227,11 @@ function validateNodeOptionsValue(
       !tok.startsWith('--') &&
       (/^-[rep]/.test(tok) || (/^-[a-zA-Z]+$/.test(tok) && /[rep]/.test(tok.slice(1))));
 
-    if (BLOCKED_NODE_OPTIONS_FLAGS.has(normFlag) || isBlockedShort) {
+    if (
+      BLOCKED_NODE_OPTIONS_FLAGS.has(normFlag) ||
+      isNodeOptionsFlagName(normFlag) ||
+      isBlockedShort
+    ) {
       return {
         ok: false,
         reason: `Preload/eval/config flag '${rawFlag}' inside '--node-options' is prohibited for ${binary}`,
@@ -204,6 +243,15 @@ function validateNodeOptionsValue(
 
     const candidates = tok.includes('=') ? [tok.slice(tok.indexOf('=') + 1)] : [tok];
     for (const cand of candidates) {
+      if (isRemoteUrlOrVcsSpec(cand)) {
+        return {
+          ok: false,
+          reason: `Unvetted remote downloads and URLs are not permitted in '--node-options': '${tok}'`,
+          riskReasons: [
+            `Remote URL or VCS spec '${tok}' inside '--node-options' may trigger unvetted network download.`,
+          ],
+        };
+      }
       if (
         /^~(?:[\\/]|$|[a-zA-Z0-9_.-]+[\\/])/.test(cand) ||
         /\$[A-Za-z_{]/.test(cand) ||
@@ -218,7 +266,11 @@ function validateNodeOptionsValue(
         };
       }
       if (cand.startsWith('-') && !cand.includes('/') && !cand.includes('\\')) continue;
-      if (isPathLikeArgument(workspaceRoot, cand) && isOutsideWorkspace(workspaceRoot, cand)) {
+      const pathCand = cand.replace(/^file:/i, '');
+      if (
+        isPathLikeArgument(workspaceRoot, pathCand) &&
+        isOutsideWorkspace(workspaceRoot, pathCand)
+      ) {
         return {
           ok: false,
           reason: `Workspace escape attempt detected in '--node-options': '${tok}' (resolves outside workspace root)`,
@@ -233,12 +285,21 @@ function validateNodeOptionsValue(
   return { ok: true };
 }
 
-function findSubcommand(args: string[]): { sub: string | undefined; subIndex: number } {
+function findSubcommand(
+  args: string[],
+  binary?: string,
+): { sub: string | undefined; subIndex: number } {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (!arg || arg === '--') break;
+    if (binary === 'cargo' && arg.startsWith('+') && arg.length > 1) {
+      continue; // Skip Cargo toolchain selector (e.g. +nightly, +stable)
+    }
     if (arg.startsWith('-')) {
-      if (!arg.includes('=') && VALUE_TAKING_LEADING_FLAGS.has(arg)) {
+      if (
+        !arg.includes('=') &&
+        (VALUE_TAKING_LEADING_FLAGS.has(arg) || isNodeOptionsFlagName(arg))
+      ) {
         i++; // Skip the flag's argument value
       }
       continue;
@@ -252,7 +313,7 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
   const reasons: string[] = [];
   let risk: Risk = 'low';
 
-  const { sub, subIndex } = findSubcommand(args);
+  const { sub, subIndex } = findSubcommand(args, binary);
   const subArgs = subIndex >= 0 ? args.slice(subIndex + 1) : args;
 
   switch (binary) {
@@ -405,6 +466,14 @@ function assessRisk(binary: string, args: string[]): RiskAssessment {
     }
     reasons.push(
       `'--node-options' passes runtime flags to spawned Node.js processes. Review the flags before running.`,
+    );
+  }
+  if (['npm', 'npx', 'pnpm', 'yarn'].includes(binary) && hasScriptShellFlag(args)) {
+    if (risk === 'low') {
+      risk = 'medium';
+    }
+    reasons.push(
+      `'--script-shell' overrides the shell binary used to execute package scripts. Review the shell target before running.`,
     );
   }
 
@@ -780,7 +849,8 @@ export class CommandPolicyEngine {
           arg.startsWith('--loader=') ||
           arg === '--experimental-loader' ||
           arg.startsWith('--experimental-loader=') ||
-          (!arg.startsWith('--') && /^-[r]/.test(arg));
+          (!arg.startsWith('--') &&
+            (/^-[r]/.test(arg) || (/^-[a-zA-Z]+$/.test(arg) && arg.slice(1).includes('r'))));
         if (isPreload) {
           return {
             allowed: false,
@@ -796,15 +866,17 @@ export class CommandPolicyEngine {
     if (['npm', 'npx', 'pnpm', 'yarn', 'bun', 'bunx'].includes(binary)) {
       for (let i = 0; i < optionArgs.length; i++) {
         const arg = optionArgs[i] ?? '';
+        const eqIdx = arg.indexOf('=');
+        const flagName = eqIdx === -1 ? arg : arg.slice(0, eqIdx);
         let optVal: string | undefined;
         let isNodeOpt = false;
-        if (arg === '--node-options' || arg === '--node-option') {
+        if (eqIdx === -1 && isNodeOptionsFlagName(flagName)) {
           isNodeOpt = true;
           optVal = optionArgs[i + 1];
           i++;
-        } else if (arg.startsWith('--node-options=') || arg.startsWith('--node-option=')) {
+        } else if (eqIdx !== -1 && isNodeOptionsFlagName(flagName)) {
           isNodeOpt = true;
-          optVal = arg.slice(arg.indexOf('=') + 1);
+          optVal = arg.slice(eqIdx + 1);
         }
         if (isNodeOpt) {
           const check = validateNodeOptionsValue(optVal, binary, this.workspaceRoot);
@@ -824,13 +896,7 @@ export class CommandPolicyEngine {
     for (const arg of args) {
       const urlCandidates = arg.includes('=') ? [arg, arg.slice(arg.indexOf('=') + 1)] : [arg];
       for (const cand of urlCandidates) {
-        if (
-          /^(?:https?|ftp|git|ssh):\/\//i.test(cand) ||
-          cand.includes('://') ||
-          /\b(?:https?|ftp):\/\//i.test(cand) ||
-          /^(?:github|gitlab|bitbucket|gist):/i.test(cand) ||
-          /^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+:[^\s]+/.test(cand)
-        ) {
+        if (isRemoteUrlOrVcsSpec(cand)) {
           return {
             allowed: false,
             reason: `Unvetted remote downloads and URLs are not permitted in fix commands: '${arg}'`,
@@ -1013,7 +1079,7 @@ export class CommandPolicyEngine {
 
     const redactedParsed = {
       binary: policy.parsed.binary,
-      args: policy.parsed.args.map((a) => redactSensitiveData(a)),
+      args: policy.parsed.args.map((a) => redactCommandArg(a)),
     };
 
     if (dryRun) {

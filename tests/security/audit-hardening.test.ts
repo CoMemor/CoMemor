@@ -165,6 +165,21 @@ describe('Audit hardening: CommandPolicyEngine', () => {
       'npm --node-options="--openssl-config=./bad.cnf" test',
       'npm --node-options="--inspect" test',
       'npm --node-options="--icu-data-dir=/etc" test',
+      'npm --node-o="--require=./evil.js" test',
+      'npm --node-opt="--require=./evil.js" test',
+      'npm --node-options="--preload=./evil.js" test',
+      'npm --node-options="--report-directory=file:../etc" test',
+      'npm --node-options="--foo=file:../etc/passwd" test',
+      'npm --node-options="--node-options=--require=./evil.js" test',
+      'npm --node-options="--test-reporter=./evil.js" test',
+      'npm --node-options="--experimental-network-imports" test',
+      'npm --node-options="--experimental-policy=./policy.json" test',
+      'npm --node-options="--security-revert=CVE-2023-32002" test',
+      'npm --node-options="--localstorage-file=./ls.db" test',
+      'npm --node-options="--prof" test',
+      'npm --node-options="--title=https://evil.example/x" test',
+      'bun -ir ./evil.js',
+      'bun -xr ./evil.js',
       'npm test --node-options="--require=./evil.js"',
       'pnpm --node-options="--require=./evil.js" test',
       'npm --node-options="" test',
@@ -176,10 +191,21 @@ describe('Audit hardening: CommandPolicyEngine', () => {
       expect(res.risk).toBe('high');
     }
 
+    expect(posixEngine.validateCommand('npm --node-o "--max-old-space-size=4096" x foo').risk).toBe(
+      'high',
+    );
+    expect(posixEngine.validateCommand('npm --script-shell sh x foo').risk).toBe('high');
+    expect(posixEngine.validateCommand('npm --script-shell cmd run build').risk).toBe('medium');
+    const scriptShellTest = posixEngine.validateCommand('npm --script-shell cmd test');
+    expect(scriptShellTest.risk).toBe('medium');
+    expect(scriptShellTest.riskReasons?.join(' ')).toContain('--script-shell');
+
     const cargoInstall = posixEngine.validateCommand('cargo install ripgrep');
     expect(cargoInstall.allowed).toBe(true);
     expect(cargoInstall.risk).toBe('high');
     expect(cargoInstall.riskReasons?.join(' ')).toContain('cargo install');
+    expect(posixEngine.validateCommand('cargo +nightly install ripgrep').risk).toBe('high');
+    expect(posixEngine.validateCommand('cargo +nightly build').risk).toBe('medium');
   });
 
   it('treats empty approvalId string as explicit mismatch instead of wildcard', () => {
@@ -377,15 +403,28 @@ describe('Audit hardening: MemoryService & VerificationEventStore', () => {
     expect(fs.existsSync(path.join(memoryDir, 'approvals-pending.jsonl'))).toBe(false);
   });
 
-  it('redacts parsed.args in verify_fix pending_approval responses', async () => {
+  it('redacts parsed.args in verify_fix dry_run_allowed and pending_approval responses without leaking spaces or escaped quotes', async () => {
+    const dryRes = await service.verifyFix({
+      command: 'npm run build DB_PASSWORD="my secret" DB_PASSWORD_LENGTH=12',
+      dryRun: true,
+    });
+    expect(dryRes.status).toBe('dry_run_allowed');
+    expect(dryRes.parsed?.args).toEqual([
+      'run',
+      'build',
+      'DB_PASSWORD=[REDACTED_ENV_SECRET]',
+      'DB_PASSWORD_LENGTH=12',
+    ]);
+
     const res = await service.verifyFix({
       command:
-        'npm run build DB_PASSWORD="foo\\"bar" API_KEY=ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        'npm run build DB_PASSWORD="foo\\" bar baz" API_KEY=ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       dryRun: false,
       allowApprovalQueue: true,
     });
     expect(res.status).toBe('pending_approval');
     expect(res.proposedCommand).not.toContain('foo');
+    expect(res.proposedCommand).not.toContain('bar baz');
     expect(res.proposedCommand).not.toContain('ghp_AAAA');
     expect(res.parsed?.binary).toBe('npm');
     expect(res.parsed?.args).toEqual([
@@ -689,6 +728,9 @@ describe('Audit hardening: Dashboard Bridge', () => {
 
       process.env.AGENT_MEMORY_DIR = '   ';
       process.argv = [origArgv[0] ?? 'node', origArgv[1] ?? 'bridge', '--dir', missingCliDir];
+      expect(findMemoryDir()).toBe(path.resolve(missingCliDir));
+
+      process.argv = [origArgv[0] ?? 'node', origArgv[1] ?? 'bridge', `--dir=${missingCliDir}`];
       expect(findMemoryDir()).toBe(path.resolve(missingCliDir));
     } finally {
       if (origEnv === undefined) {

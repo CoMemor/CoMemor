@@ -1,7 +1,7 @@
 # Release Checklist — CoMemor v1.2.0
 
 > **Release Target:** `v1.2.0`  
-> **Date:** 2026-12-07
+> **Date:** 2026-12-24
 
 ---
 
@@ -12,7 +12,7 @@
 - [ ] **Dashboard Bridge Checks:** `npm --prefix dashboard/bridge run typecheck`, `lint`, `format:check`.
 - [ ] **Dashboard Frontend Checks:** `npm --prefix dashboard/frontend run typecheck`, `lint`, `format:check`, `build`.
 - [ ] **Dependency Security Audit:** `npm audit --omit=dev` (root, `dashboard/bridge`, `dashboard/frontend`) shows zero critical/high production vulnerabilities.
-- [ ] **Packaging Verification:** `npm pack --dry-run` confirms compiled server (`dist/server.js`), CLI modules (`dist/cli/*`), bundled dashboard bridge (`dashboard/bridge/dist/bundle.cjs`), and pre-built frontend assets (`dashboard/frontend/dist/*`) are included, and `.agent-memory/` / `tests/` / scratch files are excluded.
+- [ ] **Packaging Verification:** `npm pack --dry-run` confirms compiled server (`dist/server.js`), CLI modules (`dist/cli/*`), bundled dashboard bridge (`dashboard/bridge/dist/bundle.cjs`), and pre-built frontend assets (`dashboard/frontend/dist/*`) are included, and `.comemor/` / `.agent-memory/` / `tests/` / scratch files are excluded.
 
 ---
 
@@ -20,7 +20,7 @@
 
 - [ ] **Stdio Channel Isolation:** `stdout` emits JSON-RPC 2.0 frames only; zero banners, logs, or Node `ExperimentalWarning: SQLite` notices on normal startup.
 - [ ] **Non-Executing Contract:** `verify_fix` never executes commands (`executedByServer: false`, `requiresHostConfirmation: true`); `src/policy/commandPolicy.ts` has zero `child_process` imports (`tests/security/execution-boundary.test.ts`).
-- [ ] **Dashboard Isolation:** Bridge binds strictly to `127.0.0.1`, opens SQLite `readOnly: true`, has zero process-spawning imports (`tests/security/dashboard-isolation.test.ts`), and writes only to `.agent-memory/approvals-resolved.jsonl`.
+- [ ] **Dashboard Isolation:** Bridge binds strictly to `127.0.0.1`, opens SQLite `readOnly: true`, has zero process-spawning imports (`tests/security/dashboard-isolation.test.ts`), and writes only to `.comemor/approvals-resolved.jsonl` (or legacy `.agent-memory/` when discovered read-only).
 - [ ] **Secret Redaction & Poisoning Quarantine:** Adversarial corpus, redaction recall, and XML sanitization envelope suites pass.
 
 ---

@@ -39,11 +39,20 @@ export function findMemoryDir(explicitDir?: string): string {
     return path.resolve(envDir.trim());
   }
 
-  // CLI argument check: --dir <path>
-  const dirArgIdx = process.argv.indexOf('--dir');
-  const cliDir = dirArgIdx !== -1 ? process.argv[dirArgIdx + 1] : undefined;
-  if (cliDir && cliDir.trim().length > 0) {
-    return path.resolve(cliDir.trim());
+  // CLI argument check: --dir <path> or --dir=<path>
+  for (let i = 0; i < process.argv.length; i++) {
+    const arg = process.argv[i] ?? '';
+    if (arg === '--dir') {
+      const cliDir = process.argv[i + 1];
+      if (cliDir && cliDir.trim().length > 0) {
+        return path.resolve(cliDir.trim());
+      }
+    } else if (arg.startsWith('--dir=')) {
+      const cliDir = arg.slice('--dir='.length);
+      if (cliDir.trim().length > 0) {
+        return path.resolve(cliDir.trim());
+      }
+    }
   }
 
   let current = process.cwd();

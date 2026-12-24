@@ -38,8 +38,18 @@ const X_API_KEY_HEADER_REGEX = /(X-Api-Key:\s*)[^\s'",}\r\n]+/gi;
  * Negative lookahead prevents false-positives on non-secret config keys
  * such as TOKEN_EXPIRY, PASSWORD_MIN_LENGTH, SECRET_FILE, etc.
  */
-const ENV_SECRET_ASSIGNMENT_REGEX =
-  /(^|[\s,;])(?:export\s+)?([A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?:_(?:ACCESS|KEY|VALUE|VAL|HASH|STR|PASS|SECRET|TOKEN|DATA|PROD|DEV|STAGING|V\d+))*(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\b\s*=\s*)(?:"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\s\r\n]+)/gim;
+const ENV_SECRET_KEY_BODY =
+  '[A-Za-z0-9_]*(?:PASSWORD|PASSWD|TOKEN|SECRET|APIKEY|API_KEY|AUTH|CREDENTIAL|PRIVATE_KEY)(?:_(?:ACCESS|KEY|VALUE|VAL|HASH|STR|PASS|SECRET|TOKEN|DATA|PROD|DEV|STAGING|V\\d+))*(?!(?:_LENGTH|_MIN|_MAX|_EXPIRY|_COUNT|_TIMEOUT|_DIR|_PATH|_FILE|_URL|_TYPE))\\b';
+
+const ENV_SECRET_ASSIGNMENT_REGEX = new RegExp(
+  `(^|[\\s,;])(?:export\\s+)?(${ENV_SECRET_KEY_BODY}\\s*=\\s*)(?:"(?:\\\\[^\\r\\n]|[^"\\\\\\r\\n])*"|'(?:\\\\[^\\r\\n]|[^'\\\\\\r\\n])*'|[^\\s\\r\\n]+)`,
+  'gim',
+);
+
+const ENV_SECRET_SINGLE_ARG_REGEX = new RegExp(
+  `^((?:export\\s+)?${ENV_SECRET_KEY_BODY}\\s*=\\s*)[\\s\\S]*$`,
+  'i',
+);
 
 /** JSON credential fields such as {"password": "secret", "apiKey": "xyz", "db_password": "secret"} */
 const JSON_SECRET_FIELD_REGEX =
@@ -107,4 +117,19 @@ export function redactSensitiveData(text: string): string {
   });
 
   return sanitized;
+}
+
+/**
+ * Redacts a single post-tokenization command argument.
+ * Because command tokenization strips outer quotes and unescapes quotes, a secret env assignment
+ * such as `DB_PASSWORD="my secret"` arrives as a single argument containing spaces or unmatched
+ * quotes. Redact the entire value when the argument itself is an env secret assignment, then
+ * fall back to full layered redaction for all other arguments.
+ */
+export function redactCommandArg(arg: string): string {
+  if (!arg) return '';
+  if (ENV_SECRET_SINGLE_ARG_REGEX.test(arg)) {
+    return arg.replace(ENV_SECRET_SINGLE_ARG_REGEX, '$1[REDACTED_ENV_SECRET]');
+  }
+  return redactSensitiveData(arg);
 }
