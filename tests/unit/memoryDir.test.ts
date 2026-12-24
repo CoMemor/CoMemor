@@ -186,12 +186,13 @@ describe('Default memory directory (.comemor) and legacy .agent-memory migration
     delete process.env.AGENT_MEMORY_DIR;
     process.chdir(tmpDir);
     try {
-      const legacyDir = path.join(tmpDir, LEGACY_MEMORY_DIR_NAME);
+      const realTmpDir = fs.realpathSync(tmpDir);
+      const legacyDir = path.join(realTmpDir, LEGACY_MEMORY_DIR_NAME);
       fs.mkdirSync(legacyDir, { recursive: true });
       expect(findMemoryDir()).toBe(legacyDir);
-      expect(fs.existsSync(path.join(tmpDir, MEMORY_DIR_NAME))).toBe(false);
+      expect(fs.existsSync(path.join(realTmpDir, MEMORY_DIR_NAME))).toBe(false);
 
-      const targetDir = path.join(tmpDir, MEMORY_DIR_NAME);
+      const targetDir = path.join(realTmpDir, MEMORY_DIR_NAME);
       fs.mkdirSync(targetDir, { recursive: true });
       expect(findMemoryDir()).toBe(targetDir);
     } finally {
