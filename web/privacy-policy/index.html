@@ -213,8 +213,8 @@ SPDX-License-Identifier: GPL-3.0-only
               <h2>3. Website &amp; Waitlist Subprocessors</h2>
               <p>
                 Submissions sent to <code>/api/waitlist</code> are processed strictly over HTTPS via
-                <strong>Cloudflare Workers</strong> (with edge rate-limiting and honeypot anti-abuse
-                protection) and stored for waitlist cohort communication using
+                <strong>Cloudflare Workers</strong> (with Cloudflare Turnstile verification, edge
+                rate-limiting, and honeypot anti-abuse protection) and stored for waitlist cohort communication using
                 <strong>Loops</strong> (<code>loops.so</code>). The static website uses zero
                 third-party advertising trackers or behavioral analytics pixels. Note that when
                 visiting <code>comemor.tech</code>, your browser issues one read-only request to

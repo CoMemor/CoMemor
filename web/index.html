@@ -154,8 +154,8 @@ SPDX-License-Identifier: GPL-3.0-only
     <link rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   </noscript>
-  <link rel="preload" as="style" href="assets/home.css?v=3.0.4">
-  <link rel="stylesheet" href="assets/home.css?v=3.0.4">
+  <link rel="preload" as="style" href="assets/home.css?v=3.0.5">
+  <link rel="stylesheet" href="assets/home.css?v=3.0.5">
 </head>
 
 <body>
@@ -667,7 +667,7 @@ SPDX-License-Identifier: GPL-3.0-only
   </noscript>
 
   <!-- ===================================================================
-       WAITLIST MODAL (Loops) — unchanged markup/ids/endpoint
+       WAITLIST MODAL (Server-side Worker + Turnstile -> Loops API)
        =================================================================== -->
   <dialog class="wl-dialog" id="wlDialog" aria-labelledby="wlTitle">
     <div class="wl-shell" id="wlShell">
@@ -687,13 +687,13 @@ SPDX-License-Identifier: GPL-3.0-only
             <div class="wl-field">
               <label for="wlFirstName">First name</label>
               <input id="wlFirstName" name="firstName" type="text" autocomplete="given-name" placeholder="Jane"
-                maxlength="100" required>
+                maxlength="80" required>
               <span class="wl-err" id="wlFirstNameErr" role="alert"></span>
             </div>
             <div class="wl-field">
               <label for="wlLastName">Last name</label>
               <input id="wlLastName" name="lastName" type="text" autocomplete="family-name" placeholder="Doe"
-                maxlength="100" required>
+                maxlength="80" required>
               <span class="wl-err" id="wlLastNameErr" role="alert"></span>
             </div>
           </div>
@@ -731,6 +731,7 @@ SPDX-License-Identifier: GPL-3.0-only
           <!-- honeypot: real users never see or fill this -->
           <div class="wl-hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website" id="wlHp"
                 tabindex="-1" autocomplete="off"></label></div>
+          <div class="wl-turnstile" id="wlTurnstile"></div>
           <div class="wl-status err" id="wlStatus" role="alert"></div>
           <button class="btn btn-dark btn-lg wl-submit" type="submit" id="wlSubmit">Join the waitlist</button>
         </form>
@@ -748,7 +749,8 @@ SPDX-License-Identifier: GPL-3.0-only
     </div>
   </dialog>
 
-  <script defer src="assets/home.js?v=3.0.2"></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+  <script defer src="assets/home.js?v=3.1.0"></script>
 </body>
 
 </html>

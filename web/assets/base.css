@@ -856,6 +856,17 @@ body.menu-open .mobile-menu {
   opacity: 0;
 }
 
+.wl-turnstile {
+  min-height: 65px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.wl-turnstile:empty {
+  display: none;
+}
+
 .wl-status {
   display: none;
   font-size: 13px;

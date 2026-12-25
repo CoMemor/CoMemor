@@ -657,21 +657,20 @@
 })();
 
 /* =====================================================================
-   WAITLIST MODAL & DIRECT PAGE CONTROLLER — behaviour identical to assets/main.js
-   (endpoint, fields and payload unchanged)
+   WAITLIST MODAL & DIRECT PAGE CONTROLLER — hardened JSON + Turnstile
    ===================================================================== */
 (function () {
   'use strict';
   const WAITLIST_CONFIG = {
     endpoint: '/api/waitlist',
-    userGroup: 'team-cloud-waitlist',
-    source: 'comemor-waitlist'
+    configEndpoint: '/api/waitlist/config',
   };
   const $ = id => document.getElementById(id);
   const dlg = $('wlDialog');
   const form = $('wlForm'), card = $('wlCard'), submit = $('wlSubmit'), status = $('wlStatus');
   if (!form || !card || !submit || !status) return;
 
+  const turnstileEl = $('wlTurnstile');
   const fields = {
     firstName: { el: $('wlFirstName'), err: $('wlFirstNameErr') },
     lastName: { el: $('wlLastName'), err: $('wlLastNameErr') },
@@ -679,10 +678,78 @@
     teamSize: { el: $('wlTeam'), err: $('wlTeamErr') },
     primaryHost: { el: $('wlHost'), err: $('wlHostErr') }
   };
-  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const CONTROL_CHAR_RE = /[\x00-\x1F\x7F]/;
+  const EMAIL_RE = /^[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-zA-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}$/;
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hasNative = dlg && typeof dlg.showModal === 'function';
   let lastTrigger = null, busy = false;
+  let waitlistEnabled = true;
+  let turnstileSiteKey = (turnstileEl && turnstileEl.getAttribute('data-sitekey')) || '';
+  let turnstileWidgetId = null;
+  let turnstileToken = '';
+  let configPromise = null;
+
+  function renderTurnstile() {
+    if (!turnstileEl || !turnstileSiteKey || turnstileWidgetId !== null) return;
+    let attempts = 0;
+    const tryRender = () => {
+      if (turnstileWidgetId !== null) return;
+      if (window.turnstile && typeof window.turnstile.render === 'function') {
+        turnstileWidgetId = window.turnstile.render(turnstileEl, {
+          sitekey: turnstileSiteKey,
+          theme: 'light',
+          callback: token => {
+            turnstileToken = token || '';
+            setStatus('');
+          },
+          'expired-callback': () => {
+            turnstileToken = '';
+          },
+          'error-callback': () => {
+            turnstileToken = '';
+            setStatus('Security check failed to load. Please refresh and try again.');
+          }
+        });
+        return;
+      }
+      if (++attempts < 100) setTimeout(tryRender, 100);
+    };
+    tryRender();
+  }
+
+  function resetTurnstile() {
+    turnstileToken = '';
+    if (turnstileWidgetId !== null && window.turnstile && typeof window.turnstile.reset === 'function') {
+      try { window.turnstile.reset(turnstileWidgetId); } catch (_) { }
+    }
+  }
+
+  function loadWaitlistConfig() {
+    if (configPromise) return configPromise;
+    configPromise = fetch(WAITLIST_CONFIG.configEndpoint, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store'
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(cfg => {
+        if (!cfg || !cfg.ok) return;
+        if (cfg.enabled === false) {
+          waitlistEnabled = false;
+          submit.disabled = true;
+          setStatus('Waitlist is temporarily paused.');
+          return;
+        }
+        if (typeof cfg.turnstileSiteKey === 'string' && cfg.turnstileSiteKey.trim()) {
+          turnstileSiteKey = cfg.turnstileSiteKey.trim();
+          if (!dlg || dlg.open || dlg.hasAttribute('open')) renderTurnstile();
+        }
+      })
+      .catch(() => { });
+    return configPromise;
+  }
+
+  loadWaitlistConfig();
 
   function focusFirstField() {
     const first = fields.firstName.el || fields.email.el;
@@ -696,6 +763,7 @@
       else { dlg.setAttribute('open', ''); dlg.classList.add('wl-fallback'); }
       document.body.classList.add('wl-open');
     }
+    loadWaitlistConfig().then(() => { if (waitlistEnabled) renderTurnstile(); });
     setTimeout(focusFirstField, 30);
   }
   function close() {
@@ -719,6 +787,7 @@
     dlg.addEventListener('click', e => { if (e.target === dlg || e.target === $('wlShell')) close(); });
     if (!hasNative) addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.hasAttribute('open')) close(); });
   } else {
+    loadWaitlistConfig().then(() => { if (waitlistEnabled) renderTurnstile(); });
     setTimeout(focusFirstField, 60);
   }
   const doneBtn = $('wlDone');
@@ -743,13 +812,16 @@
   function check(name) {
     const f = fields[name];
     if (!f || !f.el) return true;
-    const v = f.el.value.trim(); let msg = '';
-    if (name === 'firstName') {
+    const raw = f.el.value;
+    const v = raw.trim(); let msg = '';
+    if (CONTROL_CHAR_RE.test(raw)) {
+      msg = 'Please remove invalid characters.';
+    } else if (name === 'firstName') {
       if (!v) msg = 'Please enter your first name.';
-      else if (v.length > 100) msg = 'First name must be 100 characters or fewer.';
+      else if (v.length > 80) msg = 'First name must be 80 characters or fewer.';
     } else if (name === 'lastName') {
       if (!v) msg = 'Please enter your last name.';
-      else if (v.length > 100) msg = 'Last name must be 100 characters or fewer.';
+      else if (v.length > 80) msg = 'Last name must be 80 characters or fewer.';
     } else if (name === 'email') {
       if (!v) msg = 'Please enter your email address.';
       else if (v.length > 254 || !EMAIL_RE.test(v)) msg = 'Please enter a valid email address.';
@@ -770,11 +842,11 @@
     f.el.addEventListener('change', () => check(n));
   });
   function setStatus(msg) { status.textContent = msg || ''; status.classList.toggle('show', !!msg); }
-  function setBusy(b) { busy = b; submit.disabled = b; submit.textContent = b ? 'Joining\u2026' : 'Join the waitlist'; }
+  function setBusy(b) { busy = b; submit.disabled = b || !waitlistEnabled; submit.textContent = b ? 'Joining\u2026' : 'Join the waitlist'; }
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !waitlistEnabled) return;
     setStatus('');
     const results = Object.keys(fields).map(check);
     if (results.includes(false)) {
@@ -782,37 +854,57 @@
       if (first) fields[first].el.focus();
       return;
     }
-    if ($('wlHp') && $('wlHp').value) { card.classList.add('done'); return; }
+    const hpVal = ($('wlHp') && $('wlHp').value) || '';
+    if (hpVal) { card.classList.add('done'); return; }
+
+    if (!turnstileToken) {
+      if (!turnstileSiteKey) {
+        configPromise = null;
+        await loadWaitlistConfig();
+        if (waitlistEnabled) renderTurnstile();
+      }
+      setStatus('Please complete the security check before submitting.');
+      return;
+    }
 
     const data = new FormData(form);
-    const body = new URLSearchParams({
+    const payload = {
       firstName: String(data.get('firstName') || '').trim(),
       lastName: String(data.get('lastName') || '').trim(),
       email: String(data.get('email') || '').trim().toLowerCase(),
       teamSize: String(data.get('teamSize') || ''),
       primaryHost: String(data.get('primaryHost') || ''),
-      website: ($('wlHp') && $('wlHp').value) || '',
-      userGroup: WAITLIST_CONFIG.userGroup,
-      source: WAITLIST_CONFIG.source
-    }).toString();
+      website: hpVal,
+      'cf-turnstile-response': turnstileToken
+    };
 
     setBusy(true);
     try {
       const res = await fetch(WAITLIST_CONFIG.endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
       });
       let json = null; try { json = await res.json(); } catch (_) { }
-      if (res.ok && (!json || json.success !== false)) {
+      if (res.ok && json && json.ok === true) {
         card.classList.add('done');
         form.reset();
+        resetTurnstile();
+      } else if (res.status === 503) {
+        resetTurnstile();
+        setStatus((json && json.error) || 'Waitlist is temporarily paused.');
       } else if (res.status === 429) {
-        setStatus('Too many attempts. Please wait a moment and try again.');
+        resetTurnstile();
+        setStatus('Too many attempts. Please wait a minute and try again.');
+      } else if (res.status === 403) {
+        resetTurnstile();
+        setStatus((json && json.error) || 'Verification failed. Please complete the security check and try again.');
       } else {
-        setStatus((json && json.message) || 'Something went wrong. Please try again.');
+        resetTurnstile();
+        setStatus((json && json.error) || 'Something went wrong. Please try again.');
       }
-    } catch (err) {
+    } catch (_) {
+      resetTurnstile();
       setStatus('Network error. Check your connection and try again.');
     } finally {
       setBusy(false);
